@@ -8,13 +8,13 @@ CREATE TABLE WarrantyClaims
 
     Description NVARCHAR(MAX) NOT NULL,
 
-    Result NVARCHAR(MAX) NULL,
+    Result NVARCHAR(MAX),
 
     Status NVARCHAR(50) NOT NULL DEFAULT 'Pending',
 
     CreatedDate DATETIME NOT NULL DEFAULT GETDATE(),
 
     CONSTRAINT FK_WarrantyClaims_Boats
-        FOREIGN KEY(BoatId)
+        FOREIGN KEY (BoatId)
         REFERENCES Boats(Id)
 );
