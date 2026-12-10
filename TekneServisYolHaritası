@@ -1,0 +1,30 @@
+# Tekne Servis Sistemi Yol Haritası
+
+## Faz 1 - Altyapı
+- ASP.NET Core 8 Web API
+- SQL Server Veritabanı
+- Entity Framework Core
+
+## Faz 2 - Yönetim Paneli
+- Kullanıcı Girişi
+- Dashboard
+- Müşteri Yönetimi
+- Tekne Yönetimi
+
+## Faz 3 - Servis Modülü
+- Servis Kayıtları
+- İş Emirleri
+- Fotoğraf Yönetimi
+- Dijital İmza
+
+## Faz 4 - Raporlama
+- PDF Servis Raporu
+- WhatsApp Gönderimi
+
+## Faz 5 - Faturalandırma
+- Fatura Oluşturma
+- Tahsilat Takibi
+
+## Faz 6 - Mobil Uygulama
+- Flutter Android Uygulaması
+- Servis Personeli Ekranları
