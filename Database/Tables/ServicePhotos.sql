@@ -11,6 +11,6 @@ CREATE TABLE ServicePhotos
     UploadDate DATETIME NOT NULL DEFAULT GETDATE(),
 
     CONSTRAINT FK_ServicePhotos_ServiceRecords
-        FOREIGN KEY(ServiceRecordId)
+        FOREIGN KEY (ServiceRecordId)
         REFERENCES ServiceRecords(Id)
 );
