@@ -16,11 +16,11 @@ CREATE TABLE Invoices
 
     TotalAmount DECIMAL(18,2) NOT NULL,
 
-    Notes NVARCHAR(500) NULL,
+    Notes NVARCHAR(500),
 
     CreatedDate DATETIME NOT NULL DEFAULT GETDATE(),
 
     CONSTRAINT FK_Invoices_ServiceRecords
-        FOREIGN KEY(ServiceRecordId)
+        FOREIGN KEY (ServiceRecordId)
         REFERENCES ServiceRecords(Id)
 );
