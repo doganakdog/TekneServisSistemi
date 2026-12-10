@@ -1,0 +1,15 @@
+# Veritabanı Tasarımı
+
+Planlanan tablolar:
+
+- Users
+- Customers
+- Boats
+- BoatWarranty
+- ServiceRecords
+- ServicePhotos
+- Signatures
+- Invoices
+- InvoiceItems
+
+İlişkiler daha sonraki sürümlerde detaylandırılacaktır.
