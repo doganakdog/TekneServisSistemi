@@ -1,0 +1,13 @@
+# ASP.NET Core 8 Backend
+
+Bu klasör Web API projesini içerecektir.
+
+Planlanan Modüller:
+
+- Authentication
+- Customer Management
+- Boat Management
+- Service Management
+- PDF Reporting
+- WhatsApp Integration
+- Invoice Management
