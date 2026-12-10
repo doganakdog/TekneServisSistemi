@@ -6,23 +6,22 @@ CREATE TABLE ServiceRecords
 
     ServiceDate DATETIME NOT NULL,
 
-    Description NVARCHAR(MAX) NULL,
+    Description NVARCHAR(MAX),
 
-    WorkPerformed NVARCHAR(MAX) NULL,
+    WorkPerformed NVARCHAR(MAX),
 
-    TechnicianName NVARCHAR(200) NULL,
+    TechnicianName NVARCHAR(150),
 
-    EngineHour INT NULL,
+    EngineHour INT,
 
-    NextMaintenanceHour INT NULL,
-
-    NextMaintenanceDate DATE NULL,
+    NextMaintenanceHour INT,
+    NextMaintenanceDate DATE,
 
     CustomerApproval BIT NOT NULL DEFAULT 0,
 
     CreatedDate DATETIME NOT NULL DEFAULT GETDATE(),
 
     CONSTRAINT FK_ServiceRecords_Boats
-        FOREIGN KEY(BoatId)
+        FOREIGN KEY (BoatId)
         REFERENCES Boats(Id)
 );
