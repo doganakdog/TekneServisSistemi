@@ -1,26 +1,26 @@
 CREATE TABLE Boats
 (
     Id INT IDENTITY(1,1) PRIMARY KEY,
-
     CustomerId INT NOT NULL,
 
-    BoatName NVARCHAR(150) NOT NULL,
-
+    BoatName NVARCHAR(150),
     Brand NVARCHAR(100),
-
     Model NVARCHAR(100),
-
-    SerialNumber NVARCHAR(100),
-
     ProductionYear INT,
 
-    WarrantyStartDate DATE,
+    EngineBrand NVARCHAR(100),
+    EngineModel NVARCHAR(100),
+    EngineSerialNumber NVARCHAR(100),
 
-    WarrantyEndDate DATE,
+    ChassisNumber NVARCHAR(100),
 
-    CreatedDate DATETIME NOT NULL DEFAULT GETDATE(),
+    PurchaseDate DATE,
+
+    Notes NVARCHAR(MAX),
+
+    CreatedDate DATETIME2 DEFAULT GETDATE(),
 
     CONSTRAINT FK_Boats_Customers
-        FOREIGN KEY (CustomerId)
+        FOREIGN KEY(CustomerId)
         REFERENCES Customers(Id)
 );
