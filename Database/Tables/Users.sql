@@ -2,15 +2,16 @@ CREATE TABLE Users
 (
     Id INT IDENTITY(1,1) PRIMARY KEY,
 
-    FullName NVARCHAR(150) NOT NULL,
+    FullName NVARCHAR(150),
+    Username NVARCHAR(100) UNIQUE,
+    PasswordHash NVARCHAR(500),
 
-    Email NVARCHAR(250) NOT NULL UNIQUE,
+    Email NVARCHAR(150),
+    Phone NVARCHAR(50),
 
-    PasswordHash NVARCHAR(MAX) NOT NULL,
+    Role NVARCHAR(50),
 
-    Role NVARCHAR(50) NOT NULL,
+    CreatedDate DATETIME2 DEFAULT GETDATE(),
 
-    IsActive BIT NOT NULL DEFAULT 1,
-
-    CreatedDate DATETIME NOT NULL DEFAULT GETDATE()
+    IsActive BIT DEFAULT 1
 );
