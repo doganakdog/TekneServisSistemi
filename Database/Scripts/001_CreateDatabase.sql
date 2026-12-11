@@ -1,0 +1,5 @@
+CREATE DATABASE TekneServisDB;
+GO
+
+USE TekneServisDB;
+GO
