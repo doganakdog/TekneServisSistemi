@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/TeknikServisSistemi.Api/TeknikServisSistemi.Api.csproj" />
+    <Project Path="src/TeknikServisSistemi.Application/TeknikServisSistemi.Application.csproj" />
+    <Project Path="src/TeknikServisSistemi.Domain/TeknikServisSistemi.Domain.csproj" />
+    <Project Path="src/TeknikServisSistemi.Infrastructure/TeknikServisSistemi.Infrastructure.csproj" />
+    <Project Path="src/TeknikServisSistemi.Persistence/TeknikServisSistemi.Persistence.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/TeknikServisSistemi.Tests/TeknikServisSistemi.Tests.csproj" />
+  </Folder>
+</Solution>

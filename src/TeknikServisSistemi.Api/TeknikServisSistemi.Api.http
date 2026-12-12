@@ -1,0 +1,6 @@
+@TeknikServisSistemi.Api_HostAddress = http://localhost:5144
+
+GET {{TeknikServisSistemi.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
