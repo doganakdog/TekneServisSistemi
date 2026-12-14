@@ -1,0 +1,6 @@
+@TekneServis.Api_HostAddress = http://localhost:5227
+
+GET {{TekneServis.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
