@@ -1,4 +1,4 @@
-namespace TekneServis.Domain.Entities;
+namespace TeknikServisSistemi.Domain.Entities;
 
 public class Boat
 {

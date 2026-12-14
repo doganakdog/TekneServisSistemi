@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
-using TekneServis.Domain.Entities;
+using TeknikServisSistemi.Domain.Entities;
 
-namespace TekneServis.Infrastructure.Persistence;
+namespace TeknikServisSistemi.Persistence.Persistence;
 
 public class AppDbContext : DbContext
 {
