@@ -1,0 +1,47 @@
+using Microsoft.EntityFrameworkCore;
+using TekneServis.Domain.Entities;
+
+namespace TekneServis.Infrastructure.Persistence;
+
+public class AppDbContext : DbContext
+{
+    public AppDbContext(DbContextOptions<AppDbContext> options)
+        : base(options)
+    {
+    }
+
+    public DbSet<Customer> Customers => Set<Customer>();
+    public DbSet<Boat> Boats => Set<Boat>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Entity<Customer>(entity =>
+        {
+            entity.ToTable("Customers");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.FullName).HasMaxLength(200).IsRequired();
+            entity.Property(e => e.Phone).HasMaxLength(50);
+            entity.Property(e => e.Email).HasMaxLength(150);
+            entity.Property(e => e.TaxNumber).HasMaxLength(50);
+            entity.Property(e => e.Address).HasMaxLength(500);
+        });
+
+        modelBuilder.Entity<Boat>(entity =>
+        {
+            entity.ToTable("Boats");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Name).HasMaxLength(150).IsRequired();
+            entity.Property(e => e.HullNumber).HasMaxLength(100);
+            entity.Property(e => e.Model).HasMaxLength(150);
+            entity.Property(e => e.MarinaLocation).HasMaxLength(200);
+            entity.Property(e => e.LengthMeters).HasPrecision(6, 2);
+
+            entity.HasOne(e => e.Customer)
+                .WithMany(c => c.Boats)
+                .HasForeignKey(e => e.CustomerId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+    }
+}
