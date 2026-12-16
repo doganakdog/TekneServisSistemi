@@ -1,83 +1,100 @@
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using TeknikServisSistemi.Api.DTOs;
 using TeknikServisSistemi.Domain.Entities;
 using TeknikServisSistemi.Persistence.Persistence;
 
 namespace TeknikServisSistemi.Api.Controllers;
 
 [ApiController]
-[Authorize]
 [Route("api/[controller]")]
-public class CustomersController : ControllerBase
+public class CustomersController(AppDbContext context) : ControllerBase
 {
-    private readonly AppDbContext _db;
-
-    public CustomersController(AppDbContext db)
-    {
-        _db = db;
-    }
-
     [HttpGet]
-    public async Task<ActionResult<IEnumerable<Customer>>> GetAll(CancellationToken ct)
+    public async Task<ActionResult<IEnumerable<CustomerResponseDto>>> GetAll(CancellationToken ct)
     {
-        var items = await _db.Customers
+        var items = await context.Customers
             .AsNoTracking()
-            .OrderBy(c => c.FullName)
+            .Select(c => new CustomerResponseDto(
+                c.Id,
+                c.FullName,
+                c.Phone,
+                c.Email,
+                c.Address
+            ))
             .ToListAsync(ct);
 
         return Ok(items);
     }
 
     [HttpGet("{id:int}")]
-    public async Task<ActionResult<Customer>> GetById(int id, CancellationToken ct)
+    public async Task<ActionResult<CustomerResponseDto>> GetById(int id, CancellationToken ct)
     {
-        var customer = await _db.Customers
+        var item = await context.Customers
             .AsNoTracking()
-            .Include(c => c.Boats)
-            .FirstOrDefaultAsync(c => c.Id == id, ct);
+            .Where(c => c.Id == id)
+            .Select(c => new CustomerResponseDto(
+                c.Id,
+                c.FullName,
+                c.Phone,
+                c.Email,
+                c.Address
+            ))
+            .FirstOrDefaultAsync(ct);
 
-        return customer is null ? NotFound() : Ok(customer);
+        return item is null ? NotFound() : Ok(item);
     }
 
     [HttpPost]
-    public async Task<ActionResult<Customer>> Create(Customer input, CancellationToken ct)
+    public async Task<ActionResult<CustomerResponseDto>> Create(CustomerCreateDto dto, CancellationToken ct)
     {
-        input.Id = 0;
-        input.CreatedAt = DateTime.UtcNow;
+        var entity = new Customer
+        {
+            FullName = dto.FullName,
+            Phone = dto.Phone,
+            Email = dto.Email,
+            Address = dto.Address
+        };
 
-        _db.Customers.Add(input);
-        await _db.SaveChangesAsync(ct);
+        context.Customers.Add(entity);
+        await context.SaveChangesAsync(ct);
 
-        return CreatedAtAction(nameof(GetById), new { id = input.Id }, input);
+        var response = new CustomerResponseDto(
+            entity.Id,
+            entity.FullName,
+            entity.Phone,
+            entity.Email,
+            entity.Address
+        );
+
+        return CreatedAtAction(nameof(GetById), new { id = entity.Id }, response);
     }
 
     [HttpPut("{id:int}")]
-    public async Task<IActionResult> Update(int id, Customer input, CancellationToken ct)
+    public async Task<IActionResult> Update(int id, CustomerUpdateDto dto, CancellationToken ct)
     {
-        var existing = await _db.Customers.FirstOrDefaultAsync(c => c.Id == id, ct);
-        if (existing is null)
+        var entity = await context.Customers.FirstOrDefaultAsync(c => c.Id == id, ct);
+        if (entity is null)
             return NotFound();
 
-        existing.FullName = input.FullName;
-        existing.Phone = input.Phone;
-        existing.Email = input.Email;
-        existing.TaxNumber = input.TaxNumber;
-        existing.Address = input.Address;
+        entity.FullName = dto.FullName;
+        entity.Phone = dto.Phone;
+        entity.Email = dto.Email;
+        entity.Address = dto.Address;
 
-        await _db.SaveChangesAsync(ct);
+        await context.SaveChangesAsync(ct);
         return NoContent();
     }
 
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
-        var existing = await _db.Customers.FirstOrDefaultAsync(c => c.Id == id, ct);
-        if (existing is null)
+        var entity = await context.Customers.FirstOrDefaultAsync(c => c.Id == id, ct);
+        if (entity is null)
             return NotFound();
 
-        _db.Customers.Remove(existing);
-        await _db.SaveChangesAsync(ct);
+        context.Customers.Remove(entity);
+        await context.SaveChangesAsync(ct);
         return NoContent();
     }
 }
