@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using TeknikServisSistemi.Domain.Entities;
 
 namespace TeknikServisSistemi.Persistence;
@@ -10,13 +10,13 @@ public static class SeedData
         Func<string, string> hashPassword,
         CancellationToken ct = default)
     {
-        // 1. Yönetici ve Teknisyen Kullanıcıları
+        // 1. YÃ¶netici ve Teknisyen KullanÄ±cÄ±larÄ±
         if (!await context.Users.AnyAsync(ct))
         {
             context.Users.AddRange(
                 new User
                 {
-                    FullName = "Doğan Akdoğ",
+                    FullName = "DoÄŸan AkdoÄŸ",
                     Email = "dogan.akdog@dcmarine.com.tr",
                     PasswordHash = hashPassword("Dcmarinservis242526"),
                     Role = "Admin",
@@ -36,7 +36,7 @@ public static class SeedData
             await context.SaveChangesAsync(ct);
         }
 
-        // 2. Müşteri, Tekne ve Örnek Servis Kaydı (ServiceTicket + ServiceItem)
+        // 2. MÃ¼ÅŸteri, Tekne ve Ã–rnek Servis KaydÄ± (ServiceTicket + ServiceItem)
         if (!await context.ServiceTickets.AnyAsync(ct))
         {
             var customer = await context.Customers.FirstOrDefaultAsync(ct);
@@ -44,8 +44,8 @@ public static class SeedData
             {
                 customer = new Customer
                 {
-                    // Kendi Customer entity'ndeki zorunlu alanlara göre doldur
-                    Name = "Örnek Müşteri - Bodrum"
+                    // Kendi Customer entity'ndeki zorunlu alanlara gÃ¶re doldur
+                    FullName = "Ornek Musteri - Bodrum"
                 };
                 context.Customers.Add(customer);
                 await context.SaveChangesAsync(ct);
@@ -56,7 +56,7 @@ public static class SeedData
             {
                 boat = new Boat
                 {
-                    // Kendi Boat entity'ndeki zorunlu alanlara göre doldur
+                    // Kendi Boat entity'ndeki zorunlu alanlara gÃ¶re doldur
                     Name = "M/Y Zerosalt Demo",
                     CustomerId = customer.Id
                 };
@@ -67,8 +67,8 @@ public static class SeedData
             var ticket = new ServiceTicket
             {
                 BoatId = boat.Id,
-                Title = "Su Yapıcı Bakım ve Filtre Değişimi",
-                Description = "İlk test servis kaydı",
+                Title = "Su YapÄ±cÄ± BakÄ±m ve Filtre DeÄŸiÅŸimi",
+                Description = "Ä°lk test servis kaydÄ±",
                 Status = "DevamEdiyor",
                 CreatedAt = DateTimeOffset.UtcNow
             };
@@ -79,7 +79,7 @@ public static class SeedData
             var item = new ServiceItem
             {
                 ServiceTicketId = ticket.Id,
-                Description = "Membran ve ön filtre seti",
+                Description = "Membran ve Ã¶n filtre seti",
                 Quantity = 1m,
                 UnitPrice = 4500m,
                 Amount = 4500m
@@ -90,3 +90,4 @@ public static class SeedData
         }
     }
 }
+
