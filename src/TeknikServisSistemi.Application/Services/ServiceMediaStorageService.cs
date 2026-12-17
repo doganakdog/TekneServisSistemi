@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 
-namespace TeknikServisSistemi.Application.Services; // Kendi katman namespace'inle uyumlu tut
+namespace TeknikServisSistemi.Application.Services;
 
 public sealed class ServiceMediaStorageService
 {
@@ -11,12 +11,11 @@ public sealed class ServiceMediaStorageService
         ".jpg", ".jpeg", ".png", ".webp"
     };
 
-    public ServiceMediaStorageService(IWebHostEnvironment env)
+    public ServiceMediaStorageService(string? webRootPath, string? contentRootPath)
     {
-        // Linux/Nginx veya Windows dağıtımında web root varsa altına, yoksa ContentRootPath/uploads altına yazar
-        var baseWebPath = !string.IsNullOrWhiteSpace(env.WebRootPath)
-            ? env.WebRootPath
-            : Path.Combine(env.ContentRootPath, "wwwroot");
+        var baseWebPath = !string.IsNullOrWhiteSpace(webRootPath)
+            ? webRootPath
+            : Path.Combine(contentRootPath ?? AppContext.BaseDirectory, "wwwroot");
 
         _rootStoragePath = Path.Combine(baseWebPath, "uploads", "services");
     }
@@ -69,7 +68,6 @@ public sealed class ServiceMediaStorageService
         var cleanBase64 = rawBase64.Trim();
         string? mimeExtension = null;
 
-        // "data:image/png;base64,iVBORw0..." biçimini ayıkla
         var dataUriMatch = Regex.Match(cleanBase64, @"^data:image/(?<ext>[a-zA-Z0-9+.-]+);base64,(?<data>.+)$");
         if (dataUriMatch.Success)
         {
@@ -78,7 +76,6 @@ public sealed class ServiceMediaStorageService
             cleanBase64 = dataUriMatch.Groups["data"].Value;
         }
 
-        // Satır sonları veya boşlukları temizle
         cleanBase64 = Regex.Replace(cleanBase64, @"\s+", string.Empty);
 
         byte[] bytes;
