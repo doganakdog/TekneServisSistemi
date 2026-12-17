@@ -2,13 +2,12 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using TekneServisSistemi.DTOs;
 using TeknikServisSistemi.Application.Services;
 using TeknikServisSistemi.Domain.Entities;
-using TeknikServisSistemi.Api.DTOs; // ServiceDtos.cs en üstündeki namespace ile aynı olmalı
-
 using TeknikServisSistemi.Persistence;
 
-namespace TeknikServisSistemi.Controllers; // Kendi Controllers namespace'inle uyumlu tut
+namespace TeknikServisSistemi.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
@@ -30,7 +29,15 @@ public class ServiceTicketsController : ControllerBase
         [FromBody] CreateFieldServiceDto dto,
         CancellationToken cancellationToken)
     {
-        var boat = await ResolveBoatAsync(dto.BoatId, dto.CustomerId, dto.BoatName, dto.CustomerName, dto.RecipientEmail, dto.RecipientPhone, cancellationToken);
+        var boat = await ResolveBoatAsync(
+            dto.BoatId,
+            dto.CustomerId,
+            dto.BoatName,
+            dto.CustomerName,
+            dto.RecipientEmail,
+            dto.RecipientPhone,
+            cancellationToken);
+
         if (boat is null)
             return BadRequest("Geçerli bir tekne veya müşteri bilgisi bulunamadı.");
 
@@ -62,7 +69,7 @@ public class ServiceTicketsController : ControllerBase
                 : null
         };
 
-        foreach (var itemDto in dto.Items)
+        foreach (AddServiceItemDto itemDto in dto.Items)
         {
             var qty = itemDto.Quantity <= 0 ? 1m : itemDto.Quantity;
             var lineAmount = Math.Round(qty * itemDto.UnitPrice, 2);
@@ -85,7 +92,7 @@ public class ServiceTicketsController : ControllerBase
         // İş öncesi fotoğrafları diske ve ServicePhotos tablosuna kaydet
         if (dto.BeforePhotos.Count > 0)
         {
-            foreach (var photoDto in dto.BeforePhotos)
+            foreach (BeforePhotoUploadDto photoDto in dto.BeforePhotos)
             {
                 if (string.IsNullOrWhiteSpace(photoDto.Base64Content))
                     continue;
@@ -299,13 +306,12 @@ public class ServiceTicketsController : ControllerBase
         if (ticket is null)
             return NotFound("Servis kaydı bulunamadı.");
 
-        // Kalemleri güncelle (gönderildiyse mevcut kalemleri yenile)
         if (dto.Items.Count > 0)
         {
             _db.ServiceItems.RemoveRange(ticket.Items);
             ticket.Items.Clear();
 
-            foreach (var itemDto in dto.Items)
+            foreach (UpdateServiceItemDto itemDto in dto.Items)
             {
                 var qty = itemDto.Quantity <= 0 ? 1m : itemDto.Quantity;
                 var lineAmount = Math.Round(qty * itemDto.UnitPrice, 2);
@@ -380,7 +386,6 @@ public class ServiceTicketsController : ControllerBase
         if (string.IsNullOrWhiteSpace(recipient))
             return BadRequest("Gönderim için geçerli bir alıcı adresi veya telefon numarası gerekli.");
 
-        // İleride gerçek SMTP / WhatsApp Business API servisi buraya enjekte edilip çağrılabilir.
         var dispatch = new ServiceDispatch
         {
             ServiceTicketId = ticket.Id,
