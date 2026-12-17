@@ -38,7 +38,7 @@ public record ServiceSummaryDto(
     decimal TotalAmount,
     DateTime UpdatedAt
 );
-namespace TekneServisSistemi.DTOs;
+
 
 // Mevcut DTO'ların (AddServiceItemDto, UpdateServiceItemDto, ServiceItemResponseDto,
 // UpdateServiceStatusDto, ServiceSummaryDto) altında devam edebilir:

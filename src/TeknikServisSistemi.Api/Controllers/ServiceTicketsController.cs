@@ -4,7 +4,8 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using TeknikServisSistemi.Application.Services;
 using TeknikServisSistemi.Domain.Entities;
-using TeknikServisSistemi.DTOs;
+using TeknikServisSistemi.Api.DTOs; // ServiceDtos.cs en üstündeki namespace ile aynı olmalı
+
 using TeknikServisSistemi.Persistence;
 
 namespace TeknikServisSistemi.Controllers; // Kendi Controllers namespace'inle uyumlu tut
