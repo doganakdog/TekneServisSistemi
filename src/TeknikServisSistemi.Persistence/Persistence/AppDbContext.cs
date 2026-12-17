@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using TeknikServisSistemi.Domain.Entities;
 
-namespace TeknikServisSistemi.Persistence.Persistence;
+namespace TeknikServisSistemi.Persistence;
 
 public class AppDbContext : DbContext
 {
@@ -13,6 +13,8 @@ public class AppDbContext : DbContext
     public DbSet<User> Users => Set<User>();
     public DbSet<Customer> Customers => Set<Customer>();
     public DbSet<Boat> Boats => Set<Boat>();
+    public DbSet<ServiceTicket> ServiceTickets => Set<ServiceTicket>();
+    public DbSet<ServiceItem> ServiceItems => Set<ServiceItem>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -54,6 +56,35 @@ public class AppDbContext : DbContext
                 .WithMany(c => c.Boats)
                 .HasForeignKey(e => e.CustomerId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<ServiceTicket>(entity =>
+        {
+            entity.ToTable("ServiceTickets");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Title).HasMaxLength(200).IsRequired();
+            entity.Property(e => e.Description).HasMaxLength(2000);
+            entity.Property(e => e.Status).HasMaxLength(50).IsRequired();
+
+            entity.HasOne(e => e.Boat)
+                .WithMany()
+                .HasForeignKey(e => e.BoatId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<ServiceItem>(entity =>
+        {
+            entity.ToTable("ServiceItems");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Description).HasMaxLength(300).IsRequired();
+            entity.Property(e => e.Quantity).HasPrecision(10, 2);
+            entity.Property(e => e.UnitPrice).HasPrecision(18, 2);
+            entity.Property(e => e.Amount).HasPrecision(18, 2);
+
+            entity.HasOne(e => e.ServiceTicket)
+                .WithMany(t => t.Items)
+                .HasForeignKey(e => e.ServiceTicketId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

@@ -1,19 +1,18 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 
-namespace TeknikServisSistemi.Persistence.Persistence;
+namespace TeknikServisSistemi.Persistence;
 
 public sealed class AppDbContextFactory : IDesignTimeDbContextFactory<AppDbContext>
 {
     public AppDbContext CreateDbContext(string[] args)
     {
-        var optionsBuilder = new DbContextOptionsBuilder<AppDbContext>();
-
         var connectionString =
             Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection")
-            ?? "Server=(localdb)\\mssqllocaldb;Database=TeknikServisSistemiDb;Trusted_Connection=True;TrustServerCertificate=True";
+            ?? "Server=localhost;Port=3306;Database=TeknikServisSistemiDb;Uid=root;Pwd=;";
 
-        optionsBuilder.UseSqlServer(connectionString);
+        var optionsBuilder = new DbContextOptionsBuilder<AppDbContext>();
+        optionsBuilder.UseMySQL(connectionString);
 
         return new AppDbContext(optionsBuilder.Options);
     }

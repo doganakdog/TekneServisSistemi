@@ -1,26 +1,74 @@
-﻿using TeknikServisSistemi.Api.Endpoints;
-using TeknikServisSistemi.Application.Services;
+using System.Text;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
+using TeknikServisSistemi.Application.Auth;
+using TeknikServisSistemi.Infrastructure.Auth;
 using TeknikServisSistemi.Persistence;
+using TekneServisSistemi.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddPersistence(builder.Configuration);
-builder.Services.AddSingleton<BakimHesaplayici>();
-builder.Services.AddSingleton<TekneKurallari>();
-builder.Services.AddOpenApi();
-builder.Services.AddProblemDetails();
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? builder.Configuration.GetConnectionString("TeknikServisSistemiDb")
+    ?? throw new InvalidOperationException("Veritaban� ba�lant� dizesi bulunamad�.");
+
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options.UseMySQL(connectionString));
+
+
+builder.Services.AddScoped<JwtTokenService>();
+
+builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection("Jwt"));
+
+var jwtOptions = builder.Configuration.GetSection("Jwt").Get<JwtOptions>()
+    ?? throw new InvalidOperationException("Jwt ayarlar� bulunamad�.");
+
+var signingKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtOptions.Key));
+
+builder.Services
+    .AddAuthentication(options =>
+    {
+        options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+        options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+    })
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidateAudience = true,
+            ValidateLifetime = true,
+            ValidateIssuerSigningKey = true,
+            ValidIssuer = jwtOptions.Issuer,
+            ValidAudience = jwtOptions.Audience,
+            IssuerSigningKey = signingKey,
+            ClockSkew = TimeSpan.Zero
+        };
+    });
+
+builder.Services.AddAuthorization();
+builder.Services.AddControllers();
+
+builder.Services.AddScoped<IPasswordHasherService, PasswordHasherService>();
 
 var app = builder.Build();
 
-app.UseExceptionHandler();
-app.UseStatusCodePages();
+app.UseAuthentication();
+app.UseAuthorization();
+app.MapControllers();
 
-if (app.Environment.IsDevelopment())
+
+// GEÇİCİ: Hash üretmek için bir kez çalıştırıp sil
+//var tempHasher = new PasswordHasherService();
+//Console.WriteLine("HASH_CIKTI: " + tempHasher.HashPassword("Dcmarinservis242526"));
+using (var scope = app.Services.CreateScope())
 {
-    app.MapOpenApi();
-}
+    var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    await context.Database.MigrateAsync();
 
-app.MapTekneEndpoints();
-app.MapServisTalebiEndpoints();
+    var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasherService>();
+    await SeedData.EnsureSeededAsync(context, password => hasher.HashPassword(password));
+}
 
 app.Run();

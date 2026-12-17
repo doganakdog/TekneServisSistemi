@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using TeknikServisSistemi.Api.DTOs;
 using TeknikServisSistemi.Domain.Entities;
-using TeknikServisSistemi.Persistence.Persistence;
+using TeknikServisSistemi.Persistence;
 
 namespace TeknikServisSistemi.Api.Controllers;
 

@@ -13,8 +13,8 @@ public static class DependencyInjection
         var connectionString = configuration.GetConnectionString("DefaultConnection")
             ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection bulunamadı.");
 
-        services.AddDbContext<TeknikServisDbContext>(options =>
-            options.UseSqlite(connectionString));
+        services.AddDbContext<AppDbContext>(options =>
+            options.UseMySQL(connectionString));
 
         return services;
     }
