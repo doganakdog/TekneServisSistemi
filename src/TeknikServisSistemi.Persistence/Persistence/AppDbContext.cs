@@ -15,6 +15,8 @@ public class AppDbContext : DbContext
     public DbSet<Boat> Boats => Set<Boat>();
     public DbSet<ServiceTicket> ServiceTickets => Set<ServiceTicket>();
     public DbSet<ServiceItem> ServiceItems => Set<ServiceItem>();
+    public DbSet<ServicePhoto> ServicePhotos => Set<ServicePhoto>();
+    public DbSet<ServiceDispatch> ServiceDispatches => Set<ServiceDispatch>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -66,10 +68,42 @@ public class AppDbContext : DbContext
             entity.Property(e => e.Description).HasMaxLength(2000);
             entity.Property(e => e.Status).HasMaxLength(50).IsRequired();
 
+            // Yeni saha, yetkili, imza, iletişim, ücretlendirme ve faturalandırma alanları
+            entity.Property(e => e.TicketNumber).HasMaxLength(32).IsRequired();
+            entity.HasIndex(e => e.TicketNumber).IsUnique();
+            entity.Property(e => e.AuthorizedPersonName).HasMaxLength(120);
+            entity.Property(e => e.SignaturePath).HasMaxLength(255);
+            entity.Property(e => e.RecipientEmail).HasMaxLength(160);
+            entity.Property(e => e.RecipientPhone).HasMaxLength(40);
+            entity.Property(e => e.Currency).HasMaxLength(8).IsRequired();
+            entity.Property(e => e.InvoiceNumber).HasMaxLength(64);
+
+            entity.Property(e => e.LaborAmount).HasPrecision(18, 2);
+            entity.Property(e => e.PartsAmount).HasPrecision(18, 2);
+            entity.Property(e => e.TotalAmount).HasPrecision(18, 2);
+
+            entity.HasIndex(e => new { e.BoatId, e.CreatedAt });
+            entity.HasIndex(e => new { e.Status, e.CreatedAt });
+
             entity.HasOne(e => e.Boat)
                 .WithMany()
                 .HasForeignKey(e => e.BoatId)
                 .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(e => e.Technician)
+                .WithMany()
+                .HasForeignKey(e => e.TechnicianId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasMany(e => e.Photos)
+                .WithOne(p => p.ServiceTicket)
+                .HasForeignKey(p => p.ServiceTicketId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasMany(e => e.Dispatches)
+                .WithOne(d => d.ServiceTicket)
+                .HasForeignKey(d => d.ServiceTicketId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<ServiceItem>(entity =>
@@ -85,6 +119,25 @@ public class AppDbContext : DbContext
                 .WithMany(t => t.Items)
                 .HasForeignKey(e => e.ServiceTicketId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ServicePhoto>(entity =>
+        {
+            entity.ToTable("ServicePhotos");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Stage).HasMaxLength(24).IsRequired();
+            entity.Property(e => e.FilePath).HasMaxLength(255).IsRequired();
+            entity.Property(e => e.Caption).HasMaxLength(255);
+        });
+
+        modelBuilder.Entity<ServiceDispatch>(entity =>
+        {
+            entity.ToTable("ServiceDispatches");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Channel).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.Recipient).HasMaxLength(160).IsRequired();
+            entity.Property(e => e.Status).HasMaxLength(24).IsRequired();
+            entity.HasIndex(e => new { e.ServiceTicketId, e.SentAt });
         });
     }
 }
