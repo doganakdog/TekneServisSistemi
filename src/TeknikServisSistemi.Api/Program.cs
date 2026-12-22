@@ -3,8 +3,9 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using TeknikServisSistemi.Application.Auth;
-using TeknikServisSistemi.Application.Services; // ServiceMediaStorageService namespace'i ile eşleştir
+using TeknikServisSistemi.Application.Services; // ServiceMediaStorageService namespace'i ile eÅŸleÅŸtir
 using TeknikServisSistemi.Infrastructure.Auth;
+using TeknikServisSistemi.Infrastructure.Messaging;
 using TeknikServisSistemi.Persistence;
 using TekneServisSistemi.Services;
 
@@ -12,7 +13,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? builder.Configuration.GetConnectionString("TeknikServisSistemiDb")
-    ?? throw new InvalidOperationException("Veritabanı bağlantı dizesi bulunamadı.");
+    ?? throw new InvalidOperationException("VeritabanÄ± baÄŸlantÄ± dizesi bulunamadÄ±.");
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseMySQL(connectionString));
@@ -29,7 +30,7 @@ builder.Services.AddScoped<ServiceMediaStorageService>(sp =>
 builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection("Jwt"));
 
 var jwtOptions = builder.Configuration.GetSection("Jwt").Get<JwtOptions>()
-    ?? throw new InvalidOperationException("Jwt ayarları bulunamadı.");
+    ?? throw new InvalidOperationException("Jwt ayarlarÄ± bulunamadÄ±.");
 
 var signingKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtOptions.Key));
 
@@ -55,6 +56,13 @@ builder.Services
     });
 
 builder.Services.AddAuthorization();
+builder.Services.Configure<DispatchOptions>(
+    builder.Configuration.GetSection(DispatchOptions.SectionName));
+
+builder.Services.AddScoped<IEmailDispatchSender, SmtpEmailDispatchSender>();
+builder.Services.AddHttpClient<IWhatsAppDispatchSender, WhatsAppDispatchSender>();
+builder.Services.AddScoped<DispatchServiceForm>();
+
 builder.Services.AddControllers();
 
 var app = builder.Build();

@@ -97,6 +97,40 @@ namespace TeknikServisSistemi.Persistence.Migrations
                     b.ToTable("Customers", (string)null);
                 });
 
+            modelBuilder.Entity("TeknikServisSistemi.Domain.Entities.ServiceDispatch", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<string>("Channel")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("Recipient")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("varchar(160)");
+
+                    b.Property<DateTimeOffset>("SentAt")
+                        .HasColumnType("datetime");
+
+                    b.Property<int>("ServiceTicketId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("varchar(24)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ServiceTicketId", "SentAt");
+
+                    b.ToTable("ServiceDispatches", (string)null);
+                });
+
             modelBuilder.Entity("TeknikServisSistemi.Domain.Entities.ServiceItem", b =>
                 {
                     b.Property<int>("Id")
@@ -130,11 +164,48 @@ namespace TeknikServisSistemi.Persistence.Migrations
                     b.ToTable("ServiceItems", (string)null);
                 });
 
+            modelBuilder.Entity("TeknikServisSistemi.Domain.Entities.ServicePhoto", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<string>("Caption")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<string>("FilePath")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<int>("ServiceTicketId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Stage")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("varchar(24)");
+
+                    b.Property<DateTimeOffset>("UploadedAt")
+                        .HasColumnType("datetime");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ServiceTicketId");
+
+                    b.ToTable("ServicePhotos", (string)null);
+                });
+
             modelBuilder.Entity("TeknikServisSistemi.Domain.Entities.ServiceTicket", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
+
+                    b.Property<string>("AuthorizedPersonName")
+                        .HasMaxLength(120)
+                        .HasColumnType("varchar(120)");
 
                     b.Property<int>("BoatId")
                         .HasColumnType("int");
@@ -145,23 +216,80 @@ namespace TeknikServisSistemi.Persistence.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("datetime");
 
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("varchar(8)");
+
                     b.Property<string>("Description")
                         .HasMaxLength(2000)
                         .HasColumnType("varchar(2000)");
+
+                    b.Property<string>("InvoiceNumber")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<DateTimeOffset?>("InvoicedAt")
+                        .HasColumnType("datetime");
+
+                    b.Property<bool>("IsInvoiced")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<decimal>("LaborAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("PartsAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("RecipientEmail")
+                        .HasMaxLength(160)
+                        .HasColumnType("varchar(160)");
+
+                    b.Property<string>("RecipientPhone")
+                        .HasMaxLength(40)
+                        .HasColumnType("varchar(40)");
+
+                    b.Property<string>("SignaturePath")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
 
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("varchar(50)");
 
+                    b.Property<int?>("TechnicianId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("TicketNumber")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("varchar(200)");
 
+                    b.Property<decimal>("TotalAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetime");
+
                     b.HasKey("Id");
 
-                    b.HasIndex("BoatId");
+                    b.HasIndex("TechnicianId");
+
+                    b.HasIndex("TicketNumber")
+                        .IsUnique();
+
+                    b.HasIndex("BoatId", "CreatedAt");
+
+                    b.HasIndex("Status", "CreatedAt");
 
                     b.ToTable("ServiceTickets", (string)null);
                 });
@@ -217,10 +345,32 @@ namespace TeknikServisSistemi.Persistence.Migrations
                     b.Navigation("Customer");
                 });
 
+            modelBuilder.Entity("TeknikServisSistemi.Domain.Entities.ServiceDispatch", b =>
+                {
+                    b.HasOne("TeknikServisSistemi.Domain.Entities.ServiceTicket", "ServiceTicket")
+                        .WithMany("Dispatches")
+                        .HasForeignKey("ServiceTicketId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ServiceTicket");
+                });
+
             modelBuilder.Entity("TeknikServisSistemi.Domain.Entities.ServiceItem", b =>
                 {
                     b.HasOne("TeknikServisSistemi.Domain.Entities.ServiceTicket", "ServiceTicket")
                         .WithMany("Items")
+                        .HasForeignKey("ServiceTicketId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ServiceTicket");
+                });
+
+            modelBuilder.Entity("TeknikServisSistemi.Domain.Entities.ServicePhoto", b =>
+                {
+                    b.HasOne("TeknikServisSistemi.Domain.Entities.ServiceTicket", "ServiceTicket")
+                        .WithMany("Photos")
                         .HasForeignKey("ServiceTicketId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
@@ -236,7 +386,14 @@ namespace TeknikServisSistemi.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("TeknikServisSistemi.Domain.Entities.User", "Technician")
+                        .WithMany()
+                        .HasForeignKey("TechnicianId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.Navigation("Boat");
+
+                    b.Navigation("Technician");
                 });
 
             modelBuilder.Entity("TeknikServisSistemi.Domain.Entities.Customer", b =>
@@ -246,7 +403,11 @@ namespace TeknikServisSistemi.Persistence.Migrations
 
             modelBuilder.Entity("TeknikServisSistemi.Domain.Entities.ServiceTicket", b =>
                 {
+                    b.Navigation("Dispatches");
+
                     b.Navigation("Items");
+
+                    b.Navigation("Photos");
                 });
 #pragma warning restore 612, 618
         }

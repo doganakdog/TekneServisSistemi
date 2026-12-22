@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using TekneServisSistemi.DTOs;
 using TeknikServisSistemi.Application.Services;
 using TeknikServisSistemi.Domain.Entities;
+using TeknikServisSistemi.Infrastructure.Messaging;
 using TeknikServisSistemi.Persistence;
 
 namespace TeknikServisSistemi.Controllers;
@@ -16,11 +17,16 @@ public class ServiceTicketsController : ControllerBase
 {
     private readonly AppDbContext _db;
     private readonly ServiceMediaStorageService _mediaStorage;
+    private readonly DispatchServiceForm _dispatchServiceForm;
 
-    public ServiceTicketsController(AppDbContext db, ServiceMediaStorageService mediaStorage)
+    public ServiceTicketsController(
+        AppDbContext db,
+        ServiceMediaStorageService mediaStorage,
+        DispatchServiceForm dispatchServiceForm)
     {
         _db = db;
         _mediaStorage = mediaStorage;
+        _dispatchServiceForm = dispatchServiceForm;
     }
 
     // 1. Saha Servis Kaydı Oluşturma (Tekne/Müşteri, İş Özeti, Kalemler, Öncesi Fotoğraflar, İmza)
@@ -357,21 +363,13 @@ public class ServiceTicketsController : ControllerBase
             ticket.UpdatedAt.UtcDateTime));
     }
 
-    // 5. E-posta / WhatsApp Gönderim Kaydı ve Tetikleme Noktası
+    // 5. E-posta / WhatsApp Gerçek Gönderim ve Kayıt
     [HttpPost("{id:int}/dispatch")]
-    public async Task<ActionResult<object>> DispatchServiceForm(
+    public async Task<ActionResult<DispatchServiceFormResult>> DispatchServiceForm(
         int id,
         [FromBody] DispatchServiceDto dto,
         CancellationToken cancellationToken)
     {
-        var ticket = await _db.ServiceTickets
-            .Include(t => t.Boat)
-                .ThenInclude(b => b.Customer)
-            .FirstOrDefaultAsync(t => t.Id == id, cancellationToken);
-
-        if (ticket is null)
-            return NotFound("Servis kaydı bulunamadı.");
-
         var channel = dto.Channel.Trim();
         var isEmail = string.Equals(channel, "Email", StringComparison.OrdinalIgnoreCase);
         var isWhatsApp = string.Equals(channel, "WhatsApp", StringComparison.OrdinalIgnoreCase);
@@ -379,41 +377,24 @@ public class ServiceTicketsController : ControllerBase
         if (!isEmail && !isWhatsApp)
             return BadRequest("Kanal yalnızca 'Email' veya 'WhatsApp' olabilir.");
 
-        var recipient = !string.IsNullOrWhiteSpace(dto.Recipient)
-            ? dto.Recipient.Trim()
-            : (isEmail ? ticket.RecipientEmail ?? ticket.Boat.Customer.Email : ticket.RecipientPhone ?? ticket.Boat.Customer.Phone);
+        var dispatchRequest = new DispatchServiceFormRequest(
+            ServiceTicketId: id,
+            SendEmail: isEmail,
+            SendWhatsApp: isWhatsApp,
+            OverrideEmail: isEmail ? dto.Recipient : null,
+            OverridePhone: isWhatsApp ? dto.Recipient : null);
 
-        if (string.IsNullOrWhiteSpace(recipient))
-            return BadRequest("Gönderim için geçerli bir alıcı adresi veya telefon numarası gerekli.");
+        var result = await _dispatchServiceForm.ExecuteAsync(dispatchRequest, cancellationToken);
 
-        var dispatch = new ServiceDispatch
+        if (result.IsSuccess && result.Value is not null)
+            return Ok(result.Value);
+
+        return result.ErrorKind switch
         {
-            ServiceTicketId = ticket.Id,
-            Channel = isEmail ? "Email" : "WhatsApp",
-            Recipient = recipient,
-            Status = "Sent",
-            SentAt = DateTimeOffset.UtcNow
+            ServiceErrorKind.NotFound => NotFound(new { errors = result.Errors }),
+            ServiceErrorKind.Conflict => Conflict(new { errors = result.Errors }),
+            _ => BadRequest(new { errors = result.Errors })
         };
-
-        if (isEmail && string.IsNullOrWhiteSpace(ticket.RecipientEmail))
-            ticket.RecipientEmail = recipient;
-        if (isWhatsApp && string.IsNullOrWhiteSpace(ticket.RecipientPhone))
-            ticket.RecipientPhone = recipient;
-
-        ticket.UpdatedAt = DateTimeOffset.UtcNow;
-
-        _db.ServiceDispatches.Add(dispatch);
-        await _db.SaveChangesAsync(cancellationToken);
-
-        return Ok(new
-        {
-            dispatch.Id,
-            dispatch.ServiceTicketId,
-            dispatch.Channel,
-            dispatch.Recipient,
-            dispatch.Status,
-            dispatch.SentAt
-        });
     }
 
     private async Task<Boat?> ResolveBoatAsync(

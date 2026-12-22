@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using TeknikServisSistemi.Application.Services;
+using TeknikServisSistemi.Infrastructure.Auth;
 using TeknikServisSistemi.Persistence;
 using TekneServisSistemi.DTOs;
 using TekneServisSistemi.Services;
@@ -13,11 +14,16 @@ public class AuthController : ControllerBase
 {
     private readonly AppDbContext _context;
     private readonly IPasswordHasherService _passwordHasher;
+    private readonly JwtTokenService _jwtTokenService;
 
-    public AuthController(AppDbContext context, IPasswordHasherService passwordHasher)
+    public AuthController(
+        AppDbContext context,
+        IPasswordHasherService passwordHasher,
+        JwtTokenService jwtTokenService)
     {
         _context = context;
         _passwordHasher = passwordHasher;
+        _jwtTokenService = jwtTokenService;
     }
 
     [HttpPost("login")]
@@ -43,11 +49,15 @@ public class AuthController : ControllerBase
         if (!isValidPassword)
             return Unauthorized("Geçersiz e-posta veya şifre.");
 
+        string fullName = string.IsNullOrWhiteSpace(user.FullName) ? user.Email : user.FullName;
+        string role = string.IsNullOrWhiteSpace(user.Role) ? "Technician" : user.Role;
+        string token = _jwtTokenService.GenerateToken(user);
+
         return Ok(new LoginResponseDto(
             user.Id,
-            string.IsNullOrWhiteSpace(user.FullName) ? user.Email : user.FullName,
-            string.IsNullOrWhiteSpace(user.Role) ? "Technician" : user.Role,
-            Token: null,
+            fullName,
+            role,
+            Token: token,
             LoggedInAtUtc: DateTime.UtcNow
         ));
     }
