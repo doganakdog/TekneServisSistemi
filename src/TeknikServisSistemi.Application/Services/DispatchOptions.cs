@@ -17,6 +17,47 @@ public sealed class SmtpOptions
     public string FromName { get; set; } = "DC Marin Servis";
     public string FromEmail { get; set; } = string.Empty;
     public string AccountingBccEmail { get; set; } = "dogan.akdog@dcmarine.com.tr";
+
+    public string[] DefaultBccEmails { get; set; } =
+    [
+        "dogan.akdog@dcmarine.com.tr",
+        "cem@zerosalt.com.tr",
+        "info@dcmarine.com.tr",
+        "muhasebe@dcmarine.com.tr"
+    ];
+
+    public IReadOnlyList<string> GetEffectiveBccEmails(string? overrideBccEmail = null)
+    {
+        var result = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        void AddRange(string? raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw))
+                return;
+
+            foreach (var part in raw.Split([';', ','], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                if (seen.Add(part))
+                    result.Add(part);
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(overrideBccEmail))
+        {
+            AddRange(overrideBccEmail);
+            return result;
+        }
+
+        foreach (var addr in DefaultBccEmails)
+        {
+            if (!string.IsNullOrWhiteSpace(addr) && seen.Add(addr.Trim()))
+                result.Add(addr.Trim());
+        }
+
+        AddRange(AccountingBccEmail);
+        return result;
+    }
 }
 
 public sealed class WhatsAppOptions

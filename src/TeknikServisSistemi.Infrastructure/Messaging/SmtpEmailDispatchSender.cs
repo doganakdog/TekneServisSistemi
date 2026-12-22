@@ -29,11 +29,23 @@ public sealed class SmtpEmailDispatchSender(IOptions<DispatchOptions> options) :
 
         message.To.Add(toEmail.Trim());
 
-        var effectiveBcc = string.IsNullOrWhiteSpace(bccEmail) ? _smtp.AccountingBccEmail : bccEmail.Trim();
-        if (!string.IsNullOrWhiteSpace(effectiveBcc) &&
-            !string.Equals(effectiveBcc, toEmail.Trim(), StringComparison.OrdinalIgnoreCase))
+        var normalizedTo = toEmail.Trim();
+        var bccCandidates = string.IsNullOrWhiteSpace(bccEmail)
+            ? _smtp.GetEffectiveBccEmails()
+            : bccEmail.Split([';', ','], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+        var addedBcc = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var candidate in bccCandidates)
         {
-            message.Bcc.Add(effectiveBcc);
+            var address = candidate.Trim();
+            if (string.IsNullOrWhiteSpace(address))
+                continue;
+
+            if (string.Equals(address, normalizedTo, StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            if (addedBcc.Add(address))
+                message.Bcc.Add(address);
         }
 
         using var client = new SmtpClient(_smtp.Host, _smtp.Port)

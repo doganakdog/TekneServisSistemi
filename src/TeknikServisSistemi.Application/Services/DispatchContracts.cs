@@ -8,6 +8,19 @@ public interface IEmailDispatchSender
         string htmlBody,
         string? bccEmail = null,
         CancellationToken cancellationToken = default);
+
+    Task SendServiceFormAsync(
+        string toEmail,
+        string subject,
+        string htmlBody,
+        IReadOnlyList<string>? bccEmails,
+        CancellationToken cancellationToken = default)
+        => SendServiceFormAsync(
+            toEmail,
+            subject,
+            htmlBody,
+            bccEmails is { Count: > 0 } ? string.Join(";", bccEmails) : null,
+            cancellationToken);
 }
 
 public sealed record WhatsAppDispatchResult(
