@@ -1,4 +1,4 @@
-namespace TekneServisSistemi.DTOs;
+namespace TeknikServisSistemi.Api.DTOs;
 
 public record AddServiceItemDto(
     string Description,       // Örn: "ZSM350 membran değişimi" veya "Tekne elektrik arıza işçiliği"
