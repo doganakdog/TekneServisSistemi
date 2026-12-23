@@ -10,14 +10,6 @@ namespace TeknikServisSistemi.Infrastructure.Messaging;
 
 public sealed class SmtpEmailDispatchSender : IEmailDispatchSender
 {
-    private static readonly string[] DefaultBccAddresses =
-    [
-        "dogan.akdog@dcmarine.com.tr",
-        "cem@zerosalt.com.tr",
-        "info@dcmarine.com.tr",
-        "muhasebe@dcmarine.com.tr"
-    ];
-
     private readonly DispatchOptions _options;
 
     public SmtpEmailDispatchSender(IOptions<DispatchOptions> options)
@@ -39,17 +31,22 @@ public sealed class SmtpEmailDispatchSender : IEmailDispatchSender
             throw new InvalidOperationException("SMTP ayarlari (Host / FromEmail) yapilandirilmamis.");
         }
 
+        if (!MailboxAddress.TryParse(smtp.FromEmail.Trim(), out var fromAddress))
+        {
+            throw new InvalidOperationException($"Gecersiz gonderen e-posta adresi: {smtp.FromEmail}");
+        }
+
+        if (string.IsNullOrWhiteSpace(toEmail) || !MailboxAddress.TryParse(toEmail.Trim(), out var toAddress))
+        {
+            throw new ArgumentException($"Gecersiz alici e-posta adresi: {toEmail}", nameof(toEmail));
+        }
+
         var message = new MimeMessage();
         var fromName = string.IsNullOrWhiteSpace(smtp.FromName) ? "DC Marin Servis" : smtp.FromName;
-        message.From.Add(new MailboxAddress(fromName, smtp.FromEmail));
-        message.To.Add(MailboxAddress.Parse(toEmail.Trim()));
+        message.From.Add(new MailboxAddress(fromName, fromAddress.Address));
+        message.To.Add(toAddress);
 
         var bccSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-        foreach (var addr in DefaultBccAddresses)
-        {
-            bccSet.Add(addr);
-        }
 
         if (smtp.DefaultBccEmails is { Length: > 0 })
         {
@@ -83,6 +80,11 @@ public sealed class SmtpEmailDispatchSender : IEmailDispatchSender
 
         if (!string.IsNullOrWhiteSpace(smtp.Username))
         {
+            if (string.IsNullOrWhiteSpace(smtp.Password))
+            {
+                throw new InvalidOperationException("SMTP sifresi (DispatchSettings:Smtp:Password) tanimlanmamis.");
+            }
+
             var credential = new NetworkCredential(smtp.Username, smtp.Password);
             await client.AuthenticateAsync(credential, cancellationToken);
         }
