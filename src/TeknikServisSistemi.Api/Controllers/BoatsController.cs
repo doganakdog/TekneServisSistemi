@@ -29,17 +29,7 @@ public class BoatsController : ControllerBase
 
         var items = await query
             .OrderBy(b => b.Name)
-            .Select(b => new BoatResponseDto(
-                b.Id,
-                b.CustomerId,
-                b.Name,
-                b.HullNumber,
-                b.Model,
-                b.Year,
-                b.LengthMeters,
-                b.MarinaLocation,
-                b.CreatedAt
-            ))
+            .Select(b => MapToDto(b))
             .ToListAsync(ct);
 
         return Ok(items);
@@ -51,17 +41,7 @@ public class BoatsController : ControllerBase
         var boat = await _db.Boats
             .AsNoTracking()
             .Where(b => b.Id == id)
-            .Select(b => new BoatResponseDto(
-                b.Id,
-                b.CustomerId,
-                b.Name,
-                b.HullNumber,
-                b.Model,
-                b.Year,
-                b.LengthMeters,
-                b.MarinaLocation,
-                b.CreatedAt
-            ))
+            .Select(b => MapToDto(b))
             .FirstOrDefaultAsync(ct);
 
         return boat is null ? NotFound() : Ok(boat);
@@ -77,31 +57,19 @@ public class BoatsController : ControllerBase
         var entity = new Boat
         {
             CustomerId = dto.CustomerId,
-            Name = dto.Name,
-            HullNumber = dto.HullNumber,
-            Model = dto.Model,
+            Name = dto.Name.Trim(),
+            HullNumber = dto.HullNumber?.Trim(),
+            Model = dto.Model?.Trim(),
             Year = dto.Year,
             LengthMeters = dto.LengthMeters,
-            MarinaLocation = dto.MarinaLocation,
+            MarinaLocation = dto.MarinaLocation?.Trim(),
             CreatedAt = DateTime.UtcNow
         };
 
         _db.Boats.Add(entity);
         await _db.SaveChangesAsync(ct);
 
-        var response = new BoatResponseDto(
-            entity.Id,
-            entity.CustomerId,
-            entity.Name,
-            entity.HullNumber,
-            entity.Model,
-            entity.Year,
-            entity.LengthMeters,
-            entity.MarinaLocation,
-            entity.CreatedAt
-        );
-
-        return CreatedAtAction(nameof(GetById), new { id = entity.Id }, response);
+        return CreatedAtAction(nameof(GetById), new { id = entity.Id }, MapToDto(entity));
     }
 
     [HttpPut("{id:int}")]
@@ -111,12 +79,17 @@ public class BoatsController : ControllerBase
         if (existing is null)
             return NotFound();
 
-        existing.Name = dto.Name;
-        existing.HullNumber = dto.HullNumber;
-        existing.Model = dto.Model;
+        var customerExists = await _db.Customers.AnyAsync(c => c.Id == dto.CustomerId, ct);
+        if (!customerExists)
+            return BadRequest(new ProblemDetails { Title = "Geçersiz CustomerId", Detail = "Belirtilen müşteri bulunamadı." });
+
+        existing.CustomerId = dto.CustomerId;
+        existing.Name = dto.Name.Trim();
+        existing.HullNumber = dto.HullNumber?.Trim();
+        existing.Model = dto.Model?.Trim();
         existing.Year = dto.Year;
         existing.LengthMeters = dto.LengthMeters;
-        existing.MarinaLocation = dto.MarinaLocation;
+        existing.MarinaLocation = dto.MarinaLocation?.Trim();
 
         await _db.SaveChangesAsync(ct);
         return NoContent();
@@ -130,7 +103,32 @@ public class BoatsController : ControllerBase
             return NotFound();
 
         _db.Boats.Remove(existing);
-        await _db.SaveChangesAsync(ct);
-        return NoContent();
+
+        try
+        {
+            await _db.SaveChangesAsync(ct);
+            return NoContent();
+        }
+        catch (DbUpdateException)
+        {
+            return Conflict(new ProblemDetails
+            {
+                Title = "Tekne silinemiyor",
+                Detail = "Bu tekneye bağlı servis kayıtları bulunduğu için silme işlemi engellendi."
+            });
+        }
     }
+
+    private static BoatResponseDto MapToDto(Boat b) =>
+        new(
+            b.Id,
+            b.CustomerId,
+            b.Name,
+            b.HullNumber,
+            b.Model,
+            b.Year,
+            b.LengthMeters,
+            b.MarinaLocation,
+            b.CreatedAt
+        );
 }

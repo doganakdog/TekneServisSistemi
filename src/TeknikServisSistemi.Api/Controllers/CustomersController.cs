@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using TeknikServisSistemi.Api.DTOs;
@@ -7,6 +8,7 @@ using TeknikServisSistemi.Persistence;
 namespace TeknikServisSistemi.Api.Controllers;
 
 [ApiController]
+[Authorize]
 [Route("api/[controller]")]
 public class CustomersController(AppDbContext context) : ControllerBase
 {
@@ -15,13 +17,8 @@ public class CustomersController(AppDbContext context) : ControllerBase
     {
         var items = await context.Customers
             .AsNoTracking()
-            .Select(c => new CustomerResponseDto(
-                c.Id,
-                c.FullName,
-                c.Phone,
-                c.Email,
-                c.Address
-            ))
+            .OrderBy(c => c.FullName)
+            .Select(c => MapToDto(c))
             .ToListAsync(ct);
 
         return Ok(items);
@@ -33,13 +30,7 @@ public class CustomersController(AppDbContext context) : ControllerBase
         var item = await context.Customers
             .AsNoTracking()
             .Where(c => c.Id == id)
-            .Select(c => new CustomerResponseDto(
-                c.Id,
-                c.FullName,
-                c.Phone,
-                c.Email,
-                c.Address
-            ))
+            .Select(c => MapToDto(c))
             .FirstOrDefaultAsync(ct);
 
         return item is null ? NotFound() : Ok(item);
@@ -50,24 +41,17 @@ public class CustomersController(AppDbContext context) : ControllerBase
     {
         var entity = new Customer
         {
-            FullName = dto.FullName,
-            Phone = dto.Phone,
-            Email = dto.Email,
-            Address = dto.Address
+            FullName = dto.FullName.Trim(),
+            Phone = dto.Phone?.Trim(),
+            Email = dto.Email?.Trim(),
+            TaxNumber = dto.TaxNumber?.Trim(),
+            Address = dto.Address?.Trim()
         };
 
         context.Customers.Add(entity);
         await context.SaveChangesAsync(ct);
 
-        var response = new CustomerResponseDto(
-            entity.Id,
-            entity.FullName,
-            entity.Phone,
-            entity.Email,
-            entity.Address
-        );
-
-        return CreatedAtAction(nameof(GetById), new { id = entity.Id }, response);
+        return CreatedAtAction(nameof(GetById), new { id = entity.Id }, MapToDto(entity));
     }
 
     [HttpPut("{id:int}")]
@@ -77,10 +61,11 @@ public class CustomersController(AppDbContext context) : ControllerBase
         if (entity is null)
             return NotFound();
 
-        entity.FullName = dto.FullName;
-        entity.Phone = dto.Phone;
-        entity.Email = dto.Email;
-        entity.Address = dto.Address;
+        entity.FullName = dto.FullName.Trim();
+        entity.Phone = dto.Phone?.Trim();
+        entity.Email = dto.Email?.Trim();
+        entity.TaxNumber = dto.TaxNumber?.Trim();
+        entity.Address = dto.Address?.Trim();
 
         await context.SaveChangesAsync(ct);
         return NoContent();
@@ -94,7 +79,22 @@ public class CustomersController(AppDbContext context) : ControllerBase
             return NotFound();
 
         context.Customers.Remove(entity);
-        await context.SaveChangesAsync(ct);
-        return NoContent();
+
+        try
+        {
+            await context.SaveChangesAsync(ct);
+            return NoContent();
+        }
+        catch (DbUpdateException)
+        {
+            return Conflict(new ProblemDetails
+            {
+                Title = "Müşteri silinemiyor",
+                Detail = "Bu müşteriye bağlı tekneler bulunduğu için silme işlemi engellendi."
+            });
+        }
     }
+
+    private static CustomerResponseDto MapToDto(Customer c) =>
+        new(c.Id, c.FullName, c.Phone, c.Email, c.TaxNumber, c.Address);
 }

@@ -4,6 +4,7 @@ public record CustomerCreateDto(
     string FullName,
     string? Phone,
     string? Email,
+    string? TaxNumber,
     string? Address
 );
 
@@ -11,6 +12,7 @@ public record CustomerUpdateDto(
     string FullName,
     string? Phone,
     string? Email,
+    string? TaxNumber,
     string? Address
 );
 
@@ -19,5 +21,6 @@ public record CustomerResponseDto(
     string FullName,
     string? Phone,
     string? Email,
+    string? TaxNumber,
     string? Address
 );

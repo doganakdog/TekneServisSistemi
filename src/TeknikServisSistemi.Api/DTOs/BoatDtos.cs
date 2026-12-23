@@ -11,6 +11,7 @@ public record BoatCreateDto(
 );
 
 public record BoatUpdateDto(
+    int CustomerId,
     string Name,
     string? HullNumber,
     string? Model,
