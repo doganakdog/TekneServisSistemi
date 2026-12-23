@@ -1,61 +1,120 @@
-﻿using System.Net;
-using System.Net.Mail;
+using System.Net;
+using MailKit;
+using MailKit.Net.Smtp;
+using MailKit.Security;
 using Microsoft.Extensions.Options;
+using MimeKit;
 using TeknikServisSistemi.Application.Services;
 
 namespace TeknikServisSistemi.Infrastructure.Messaging;
 
-public sealed class SmtpEmailDispatchSender(IOptions<DispatchOptions> options) : IEmailDispatchSender
+public sealed class SmtpEmailDispatchSender : IEmailDispatchSender
 {
-    private readonly SmtpOptions _smtp = options.Value.Smtp;
+    private static readonly string[] DefaultBccAddresses =
+    [
+        "dogan.akdog@dcmarine.com.tr",
+        "cem@zerosalt.com.tr",
+        "info@dcmarine.com.tr",
+        "muhasebe@dcmarine.com.tr"
+    ];
+
+    private readonly DispatchOptions _options;
+
+    public SmtpEmailDispatchSender(IOptions<DispatchOptions> options)
+    {
+        _options = options.Value;
+    }
 
     public async Task SendServiceFormAsync(
         string toEmail,
         string subject,
-        string htmlBody,
-        string? bccEmail = null,
+        string body,
+        string? bccEmails = null,
         CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(_smtp.Host) || string.IsNullOrWhiteSpace(_smtp.FromEmail))
-            throw new InvalidOperationException("SMTP ayarları (Host / FromEmail) yapılandırılmamış.");
+        var smtp = _options.Smtp;
 
-        using var message = new MailMessage
+        if (string.IsNullOrWhiteSpace(smtp.Host) || string.IsNullOrWhiteSpace(smtp.FromEmail))
         {
-            From = new MailAddress(_smtp.FromEmail, _smtp.FromName),
-            Subject = subject,
-            Body = htmlBody,
-            IsBodyHtml = true
-        };
-
-        message.To.Add(toEmail.Trim());
-
-        var normalizedTo = toEmail.Trim();
-        var bccCandidates = string.IsNullOrWhiteSpace(bccEmail)
-            ? _smtp.GetEffectiveBccEmails()
-            : bccEmail.Split([';', ','], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-
-        var addedBcc = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var candidate in bccCandidates)
-        {
-            var address = candidate.Trim();
-            if (string.IsNullOrWhiteSpace(address))
-                continue;
-
-            if (string.Equals(address, normalizedTo, StringComparison.OrdinalIgnoreCase))
-                continue;
-
-            if (addedBcc.Add(address))
-                message.Bcc.Add(address);
+            throw new InvalidOperationException("SMTP ayarlari (Host / FromEmail) yapilandirilmamis.");
         }
 
-        using var client = new SmtpClient(_smtp.Host, _smtp.Port)
-        {
-            EnableSsl = _smtp.EnableSsl,
-            DeliveryMethod = SmtpDeliveryMethod.Network,
-            UseDefaultCredentials = false,
-            Credentials = new NetworkCredential(_smtp.Username, _smtp.Password)
-        };
+        var message = new MimeMessage();
+        var fromName = string.IsNullOrWhiteSpace(smtp.FromName) ? "DC Marin Servis" : smtp.FromName;
+        message.From.Add(new MailboxAddress(fromName, smtp.FromEmail));
+        message.To.Add(MailboxAddress.Parse(toEmail.Trim()));
 
-        await client.SendMailAsync(message, cancellationToken);
+        var bccSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var addr in DefaultBccAddresses)
+        {
+            bccSet.Add(addr);
+        }
+
+        if (smtp.DefaultBccEmails is { Length: > 0 })
+        {
+            foreach (var addr in smtp.DefaultBccEmails)
+            {
+                AddIfValid(bccSet, addr);
+            }
+        }
+
+        AddIfValid(bccSet, smtp.AccountingBccEmail);
+        AddDelimitedAddresses(bccSet, bccEmails);
+
+        foreach (var bcc in bccSet)
+        {
+            message.Bcc.Add(MailboxAddress.Parse(bcc));
+        }
+
+        message.Subject = subject;
+        message.Body = new BodyBuilder { TextBody = body }.ToMessageBody();
+
+        using var client = new SmtpClient();
+        client.Timeout = 15000;
+
+        var socketOptions = smtp.Port == 465
+            ? SecureSocketOptions.SslOnConnect
+            : smtp.EnableSsl
+                ? SecureSocketOptions.StartTls
+                : SecureSocketOptions.None;
+
+        await client.ConnectAsync(smtp.Host, smtp.Port, socketOptions, cancellationToken);
+
+        if (!string.IsNullOrWhiteSpace(smtp.Username))
+        {
+            var credential = new NetworkCredential(smtp.Username, smtp.Password);
+            await client.AuthenticateAsync(credential, cancellationToken);
+        }
+
+        IMailTransport transport = client;
+        await transport.SendAsync(FormatOptions.Default, message, cancellationToken);
+        await client.DisconnectAsync(true, cancellationToken);
+    }
+
+    private static void AddDelimitedAddresses(HashSet<string> target, string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return;
+        }
+
+        foreach (var part in raw.Split(new[] { ';', ',', ' ' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            AddIfValid(target, part);
+        }
+    }
+
+    private static void AddIfValid(HashSet<string> target, string? address)
+    {
+        if (string.IsNullOrWhiteSpace(address))
+        {
+            return;
+        }
+
+        if (MailboxAddress.TryParse(address.Trim(), out var parsed))
+        {
+            target.Add(parsed.Address);
+        }
     }
 }

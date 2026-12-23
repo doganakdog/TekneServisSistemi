@@ -1,30 +1,21 @@
-# Proje Durumu
+# TeknikServisSistemi (TekneServisSistemi)
 
-## Tamamlananlar
-- GitHub repo oluşturuldu
-- Database yapısı oluşturuldu
-- SQL tablo dosyaları oluşturuldu
-- Backend klasör yapısı oluşturuldu
+DC Marin Servis saha servis, tekne/müşteri kaydı ve faturalandırma altyapısı (.NET 10, EF Core 10, MySQL).
 
-## Veritabanı Tabloları
-- Customers
-- Boats
-- Users
-- WorkOrders
-- WorkOrderMaterials
-- WorkOrderPhotos
-- Signatures
-- WarrantyRecords
-- Invoices
-- PDFReports
+## Proje Yapısı
+- `src/TeknikServisSistemi.Api`
+- `src/TeknikServisSistemi.Application`
+- `src/TeknikServisSistemi.Domain`
+- `src/TeknikServisSistemi.Infrastructure`
+- `src/TeknikServisSistemi.Persistence`
+- `tests/TeknikServisSistemi.Tests`
 
-## Sonraki Adım
-- Geliştirme ortamının kurulması
-- ASP.NET Core 8 çözümünün oluşturulması
-- Entity sınıflarının yazılması
-- DbContext oluşturulması
-- JWT Authentication kurulması
-- Customer ve Boat API'lerinin geliştirilmesi
+## Mevcut Durum
+- EF Core 10.0.16 ve MySQL (`TeknikServisSistemiDb`) bağlantısı doğrulandı.
+- API yerel ortamda `http://localhost:5144` üzerinde çalışıyor.
+- `wwwroot` klasörünün oluşturulması ve `ServiceTicket` / `ServiceDispatch` indeks uyarılarının `AppDbContext` tarafında temizlenmesi gerekiyor.
 
-## GitHub Repo
-TekneServisSistemi
+## Sonraki Adımlar
+- `CustomersController` ve `BoatsController` DTO dönüşümlerinin tamamlanması
+- Migration geçmişinin ve gereksiz indekslerin temizlenmesi
+- `TeknikServisSistemi.Tests` birim testlerinin çalıştırılması ve GitHub yedeklemesi

@@ -3,7 +3,12 @@ obj/
 *.db
 *.db-shm
 *.db-wal
+*.log
+*.user
+*.suo
+.vs/
 appsettings.Development.json
 
 publish/
 teknikservissistemi-publish.zip
+src/TeknikServisSistemi.Api/wwwroot/uploads/
