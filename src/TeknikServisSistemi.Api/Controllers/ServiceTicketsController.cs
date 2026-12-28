@@ -2,7 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using TekneServisSistemi.DTOs;
+using TeknikServisSistemi.Api.DTOs;
 using TeknikServisSistemi.Application.Services;
 using TeknikServisSistemi.Domain.Entities;
 using TeknikServisSistemi.Infrastructure.Messaging;
