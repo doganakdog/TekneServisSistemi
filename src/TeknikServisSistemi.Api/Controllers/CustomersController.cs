@@ -18,7 +18,14 @@ public class CustomersController(AppDbContext context) : ControllerBase
         var items = await context.Customers
             .AsNoTracking()
             .OrderBy(c => c.FullName)
-            .Select(c => MapToDto(c))
+            .Select(c => new CustomerResponseDto(
+                c.Id,
+                c.FullName,
+                c.Phone,
+                c.Email,
+                c.TaxNumber,
+                c.Address
+            ))
             .ToListAsync(ct);
 
         return Ok(items);
@@ -29,23 +36,24 @@ public class CustomersController(AppDbContext context) : ControllerBase
     {
         var item = await context.Customers
             .AsNoTracking()
-            .Where(c => c.Id == id)
-            .Select(c => MapToDto(c))
-            .FirstOrDefaultAsync(ct);
+            .FirstOrDefaultAsync(c => c.Id == id, ct);
 
-        return item is null ? NotFound() : Ok(item);
+        return item is null ? NotFound() : Ok(MapToDto(item));
     }
 
     [HttpPost]
     public async Task<ActionResult<CustomerResponseDto>> Create(CustomerCreateDto dto, CancellationToken ct)
     {
+        if (string.IsNullOrWhiteSpace(dto.FullName))
+            return BadRequest(new ProblemDetails { Title = "Geçersiz FullName", Detail = "Müşteri adı zorunludur." });
+
         var entity = new Customer
         {
             FullName = dto.FullName.Trim(),
-            Phone = dto.Phone?.Trim(),
-            Email = dto.Email?.Trim(),
-            TaxNumber = dto.TaxNumber?.Trim(),
-            Address = dto.Address?.Trim()
+            Phone = NormalizeOptional(dto.Phone),
+            Email = NormalizeOptional(dto.Email),
+            TaxNumber = NormalizeOptional(dto.TaxNumber),
+            Address = NormalizeOptional(dto.Address)
         };
 
         context.Customers.Add(entity);
@@ -57,15 +65,18 @@ public class CustomersController(AppDbContext context) : ControllerBase
     [HttpPut("{id:int}")]
     public async Task<IActionResult> Update(int id, CustomerUpdateDto dto, CancellationToken ct)
     {
+        if (string.IsNullOrWhiteSpace(dto.FullName))
+            return BadRequest(new ProblemDetails { Title = "Geçersiz FullName", Detail = "Müşteri adı zorunludur." });
+
         var entity = await context.Customers.FirstOrDefaultAsync(c => c.Id == id, ct);
         if (entity is null)
             return NotFound();
 
         entity.FullName = dto.FullName.Trim();
-        entity.Phone = dto.Phone?.Trim();
-        entity.Email = dto.Email?.Trim();
-        entity.TaxNumber = dto.TaxNumber?.Trim();
-        entity.Address = dto.Address?.Trim();
+        entity.Phone = NormalizeOptional(dto.Phone);
+        entity.Email = NormalizeOptional(dto.Email);
+        entity.TaxNumber = NormalizeOptional(dto.TaxNumber);
+        entity.Address = NormalizeOptional(dto.Address);
 
         await context.SaveChangesAsync(ct);
         return NoContent();
@@ -94,6 +105,9 @@ public class CustomersController(AppDbContext context) : ControllerBase
             });
         }
     }
+
+    private static string? NormalizeOptional(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     private static CustomerResponseDto MapToDto(Customer c) =>
         new(c.Id, c.FullName, c.Phone, c.Email, c.TaxNumber, c.Address);
