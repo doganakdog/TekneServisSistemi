@@ -1,10 +1,13 @@
 using System.Net;
+using System.Runtime.CompilerServices;
 using MailKit;
 using MailKit.Net.Smtp;
 using MailKit.Security;
 using Microsoft.Extensions.Options;
 using MimeKit;
 using TeknikServisSistemi.Application.Services;
+
+[assembly: InternalsVisibleTo("TeknikServisSistemi.Tests")]
 
 namespace TeknikServisSistemi.Infrastructure.Messaging;
 
@@ -17,12 +20,11 @@ public sealed class SmtpEmailDispatchSender : IEmailDispatchSender
         _options = options.Value;
     }
 
-    public async Task SendServiceFormAsync(
+    internal MimeMessage BuildMessage(
         string toEmail,
         string subject,
         string body,
-        string? bccEmails = null,
-        CancellationToken cancellationToken = default)
+        string? bccEmails = null)
     {
         var smtp = _options.Smtp;
 
@@ -59,7 +61,7 @@ public sealed class SmtpEmailDispatchSender : IEmailDispatchSender
         AddIfValid(bccSet, smtp.AccountingBccEmail);
         AddDelimitedAddresses(bccSet, bccEmails);
 
-        // Alici zaten To satirindaysa (ornegin dogan.akdog@dcmarine.com.tr) BCC kopyasini kaldir
+        // Alici zaten To satirindaysa BCC listesinde tekrarlamayi onle
         bccSet.Remove(toAddress.Address);
 
         foreach (var bcc in bccSet)
@@ -69,6 +71,18 @@ public sealed class SmtpEmailDispatchSender : IEmailDispatchSender
 
         message.Subject = subject;
         message.Body = new BodyBuilder { TextBody = body }.ToMessageBody();
+        return message;
+    }
+
+    public async Task SendServiceFormAsync(
+        string toEmail,
+        string subject,
+        string body,
+        string? bccEmails = null,
+        CancellationToken cancellationToken = default)
+    {
+        var smtp = _options.Smtp;
+        var message = BuildMessage(toEmail, subject, body, bccEmails);
 
         using var client = new SmtpClient();
         client.Timeout = 15000;
