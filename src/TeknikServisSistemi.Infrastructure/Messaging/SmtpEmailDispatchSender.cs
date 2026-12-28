@@ -42,7 +42,7 @@ public sealed class SmtpEmailDispatchSender : IEmailDispatchSender
         }
 
         var message = new MimeMessage();
-        var fromName = string.IsNullOrWhiteSpace(smtp.FromName) ? "DC Marin Servis" : smtp.FromName;
+        var fromName = string.IsNullOrWhiteSpace(smtp.FromName) ? "DC Marin Servis" : smtp.FromName.Trim();
         message.From.Add(new MailboxAddress(fromName, fromAddress.Address));
         message.To.Add(toAddress);
 
@@ -58,6 +58,9 @@ public sealed class SmtpEmailDispatchSender : IEmailDispatchSender
 
         AddIfValid(bccSet, smtp.AccountingBccEmail);
         AddDelimitedAddresses(bccSet, bccEmails);
+
+        // Alici zaten To satirindaysa (ornegin dogan.akdog@dcmarine.com.tr) BCC kopyasini kaldir
+        bccSet.Remove(toAddress.Address);
 
         foreach (var bcc in bccSet)
         {
