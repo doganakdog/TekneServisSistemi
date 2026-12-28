@@ -7,7 +7,8 @@ using TeknikServisSistemi.Application.Services; // ServiceMediaStorageService na
 using TeknikServisSistemi.Infrastructure.Auth;
 using TeknikServisSistemi.Infrastructure.Messaging;
 using TeknikServisSistemi.Persistence;
-using TekneServisSistemi.Services;
+using TeknikServisSistemi.Services;
+
 
 var builder = WebApplication.CreateBuilder(args);
 

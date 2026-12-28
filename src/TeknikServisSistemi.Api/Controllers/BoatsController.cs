@@ -10,24 +10,13 @@ namespace TeknikServisSistemi.Api.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/[controller]")]
-public class BoatsController : ControllerBase
+public class BoatsController(AppDbContext _db) : ControllerBase
 {
-    private readonly AppDbContext _db;
-
-    public BoatsController(AppDbContext db)
-    {
-        _db = db;
-    }
-
     [HttpGet]
-    public async Task<ActionResult<IEnumerable<BoatResponseDto>>> GetAll([FromQuery] int? customerId, CancellationToken ct)
+    public async Task<ActionResult<IEnumerable<BoatResponseDto>>> GetAll(CancellationToken ct)
     {
-        var query = _db.Boats.AsNoTracking();
-
-        if (customerId.HasValue)
-            query = query.Where(b => b.CustomerId == customerId.Value);
-
-        var items = await query
+        var items = await _db.Boats
+            .AsNoTracking()
             .OrderBy(b => b.Name)
             .Select(b => new BoatResponseDto(
                 b.Id,
@@ -50,9 +39,21 @@ public class BoatsController : ControllerBase
     {
         var boat = await _db.Boats
             .AsNoTracking()
-            .FirstOrDefaultAsync(b => b.Id == id, ct);
+            .Where(b => b.Id == id)
+            .Select(b => new BoatResponseDto(
+                b.Id,
+                b.CustomerId,
+                b.Name,
+                b.HullNumber,
+                b.Model,
+                b.Year,
+                b.LengthMeters,
+                b.MarinaLocation,
+                b.CreatedAt
+            ))
+            .FirstOrDefaultAsync(ct);
 
-        return boat is null ? NotFound() : Ok(MapToDto(boat));
+        return boat is null ? NotFound() : Ok(boat);
     }
 
     [HttpPost]
@@ -61,7 +62,10 @@ public class BoatsController : ControllerBase
         if (string.IsNullOrWhiteSpace(dto.Name))
             return BadRequest(new ProblemDetails { Title = "Geçersiz Name", Detail = "Tekne adı zorunludur." });
 
-        var customerExists = await _db.Customers.AnyAsync(c => c.Id == dto.CustomerId, ct);
+        var customerExists = await _db.Customers
+            .AsNoTracking()
+            .AnyAsync(c => c.Id == dto.CustomerId, ct);
+
         if (!customerExists)
             return BadRequest(new ProblemDetails { Title = "Geçersiz CustomerId", Detail = "Belirtilen müşteri bulunamadı." });
 
@@ -69,11 +73,11 @@ public class BoatsController : ControllerBase
         {
             CustomerId = dto.CustomerId,
             Name = dto.Name.Trim(),
-            HullNumber = string.IsNullOrWhiteSpace(dto.HullNumber) ? null : dto.HullNumber.Trim(),
-            Model = string.IsNullOrWhiteSpace(dto.Model) ? null : dto.Model.Trim(),
+            HullNumber = NormalizeOptional(dto.HullNumber),
+            Model = NormalizeOptional(dto.Model),
             Year = dto.Year,
             LengthMeters = dto.LengthMeters,
-            MarinaLocation = string.IsNullOrWhiteSpace(dto.MarinaLocation) ? null : dto.MarinaLocation.Trim(),
+            MarinaLocation = NormalizeOptional(dto.MarinaLocation),
             CreatedAt = DateTime.UtcNow
         };
 
@@ -89,21 +93,24 @@ public class BoatsController : ControllerBase
         if (string.IsNullOrWhiteSpace(dto.Name))
             return BadRequest(new ProblemDetails { Title = "Geçersiz Name", Detail = "Tekne adı zorunludur." });
 
-        var existing = await _db.Boats.FirstOrDefaultAsync(b => b.Id == id, ct);
-        if (existing is null)
+        var entity = await _db.Boats.FirstOrDefaultAsync(b => b.Id == id, ct);
+        if (entity is null)
             return NotFound();
 
-        var customerExists = await _db.Customers.AnyAsync(c => c.Id == dto.CustomerId, ct);
+        var customerExists = await _db.Customers
+            .AsNoTracking()
+            .AnyAsync(c => c.Id == dto.CustomerId, ct);
+
         if (!customerExists)
             return BadRequest(new ProblemDetails { Title = "Geçersiz CustomerId", Detail = "Belirtilen müşteri bulunamadı." });
 
-        existing.CustomerId = dto.CustomerId;
-        existing.Name = dto.Name.Trim();
-        existing.HullNumber = string.IsNullOrWhiteSpace(dto.HullNumber) ? null : dto.HullNumber.Trim();
-        existing.Model = string.IsNullOrWhiteSpace(dto.Model) ? null : dto.Model.Trim();
-        existing.Year = dto.Year;
-        existing.LengthMeters = dto.LengthMeters;
-        existing.MarinaLocation = string.IsNullOrWhiteSpace(dto.MarinaLocation) ? null : dto.MarinaLocation.Trim();
+        entity.CustomerId = dto.CustomerId;
+        entity.Name = dto.Name.Trim();
+        entity.HullNumber = NormalizeOptional(dto.HullNumber);
+        entity.Model = NormalizeOptional(dto.Model);
+        entity.Year = dto.Year;
+        entity.LengthMeters = dto.LengthMeters;
+        entity.MarinaLocation = NormalizeOptional(dto.MarinaLocation);
 
         await _db.SaveChangesAsync(ct);
         return NoContent();
@@ -112,11 +119,11 @@ public class BoatsController : ControllerBase
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
-        var existing = await _db.Boats.FirstOrDefaultAsync(b => b.Id == id, ct);
-        if (existing is null)
+        var entity = await _db.Boats.FirstOrDefaultAsync(b => b.Id == id, ct);
+        if (entity is null)
             return NotFound();
 
-        _db.Boats.Remove(existing);
+        _db.Boats.Remove(entity);
 
         try
         {
@@ -132,6 +139,9 @@ public class BoatsController : ControllerBase
             });
         }
     }
+
+    private static string? NormalizeOptional(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     private static BoatResponseDto MapToDto(Boat b) =>
         new(

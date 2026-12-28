@@ -1,57 +1,45 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using TeknikServisSistemi.Application.Services;
+using TeknikServisSistemi.Api.DTOs;
 using TeknikServisSistemi.Infrastructure.Auth;
 using TeknikServisSistemi.Persistence;
-using TekneServisSistemi.DTOs;
-using TekneServisSistemi.Services;
+using TeknikServisSistemi.Services;
 
 namespace TeknikServisSistemi.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-public class AuthController : ControllerBase
+public class AuthController(
+    AppDbContext context,
+    IPasswordHasherService passwordHasher,
+    JwtTokenService jwtTokenService) : ControllerBase
 {
-    private readonly AppDbContext _context;
-    private readonly IPasswordHasherService _passwordHasher;
-    private readonly JwtTokenService _jwtTokenService;
-
-    public AuthController(
-        AppDbContext context,
-        IPasswordHasherService passwordHasher,
-        JwtTokenService jwtTokenService)
-    {
-        _context = context;
-        _passwordHasher = passwordHasher;
-        _jwtTokenService = jwtTokenService;
-    }
-
     [HttpPost("login")]
     public async Task<ActionResult<LoginResponseDto>> Login(
         [FromBody] LoginRequestDto dto,
         CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(dto.Identifier) || string.IsNullOrWhiteSpace(dto.Password))
-            return BadRequest("E-posta ve şifre zorunludur.");
+            return BadRequest(new ProblemDetails { Title = "Eksik bilgi", Detail = "E-posta ve şifre zorunludur." });
 
-        string normalizedEmail = dto.Identifier.Trim().ToLowerInvariant();
+        var normalizedEmail = dto.Identifier.Trim().ToLowerInvariant();
 
-        var user = await _context.Users
+        var user = await context.Users
+            .AsNoTracking()
             .FirstOrDefaultAsync(u => u.Email.ToLower() == normalizedEmail, ct);
 
         if (user is null || string.IsNullOrWhiteSpace(user.PasswordHash))
-            return Unauthorized("Geçersiz e-posta veya şifre.");
+            return Unauthorized(new ProblemDetails { Title = "Giriş başarısız", Detail = "Geçersiz e-posta veya şifre." });
 
         if (!user.IsActive)
-            return Unauthorized("Kullanıcı hesabı pasif durumda.");
+            return Unauthorized(new ProblemDetails { Title = "Hesap pasif", Detail = "Kullanıcı hesabı pasif durumda." });
 
-        bool isValidPassword = _passwordHasher.VerifyPassword(dto.Password, user.PasswordHash);
-        if (!isValidPassword)
-            return Unauthorized("Geçersiz e-posta veya şifre.");
+        if (!passwordHasher.VerifyPassword(dto.Password, user.PasswordHash))
+            return Unauthorized(new ProblemDetails { Title = "Giriş başarısız", Detail = "Geçersiz e-posta veya şifre." });
 
-        string fullName = string.IsNullOrWhiteSpace(user.FullName) ? user.Email : user.FullName;
-        string role = string.IsNullOrWhiteSpace(user.Role) ? "Technician" : user.Role;
-        string token = _jwtTokenService.GenerateToken(user);
+        var fullName = string.IsNullOrWhiteSpace(user.FullName) ? user.Email : user.FullName;
+        var role = string.IsNullOrWhiteSpace(user.Role) ? "Technician" : user.Role;
+        var token = jwtTokenService.GenerateToken(user);
 
         return Ok(new LoginResponseDto(
             user.Id,

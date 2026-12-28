@@ -1,4 +1,4 @@
-namespace TekneServisSistemi.DTOs;
+namespace TeknikServisSistemi.Api.DTOs;
 
 public record LoginRequestDto(
     string Identifier, // E-posta veya kullanıcı adı

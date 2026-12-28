@@ -8,27 +8,16 @@ using TeknikServisSistemi.Domain.Entities;
 using TeknikServisSistemi.Infrastructure.Messaging;
 using TeknikServisSistemi.Persistence;
 
-namespace TeknikServisSistemi.Controllers;
+namespace TeknikServisSistemi.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
 [Authorize]
-public class ServiceTicketsController : ControllerBase
+public class ServiceTicketsController(
+    AppDbContext db,
+    ServiceMediaStorageService mediaStorage,
+    DispatchServiceForm dispatchServiceForm) : ControllerBase
 {
-    private readonly AppDbContext _db;
-    private readonly ServiceMediaStorageService _mediaStorage;
-    private readonly DispatchServiceForm _dispatchServiceForm;
-
-    public ServiceTicketsController(
-        AppDbContext db,
-        ServiceMediaStorageService mediaStorage,
-        DispatchServiceForm dispatchServiceForm)
-    {
-        _db = db;
-        _mediaStorage = mediaStorage;
-        _dispatchServiceForm = dispatchServiceForm;
-    }
-
     // 1. Saha Servis Kaydı Oluşturma (Tekne/Müşteri, İş Özeti, Kalemler, Öncesi Fotoğraflar, İmza)
     [HttpPost("field")]
     public async Task<ActionResult<ServiceSummaryDto>> CreateFieldService(
@@ -45,7 +34,7 @@ public class ServiceTicketsController : ControllerBase
             cancellationToken);
 
         if (boat is null)
-            return BadRequest("Geçerli bir tekne veya müşteri bilgisi bulunamadı.");
+            return BadRequest(new ProblemDetails { Title = "Geçersiz kayıt", Detail = "Geçerli bir tekne veya müşteri bilgisi bulunamadı." });
 
         var technicianId = GetCurrentUserId();
         var normalizedStatus = string.IsNullOrWhiteSpace(dto.Status) ? "DevamEdiyor" : dto.Status.Trim();
@@ -75,7 +64,7 @@ public class ServiceTicketsController : ControllerBase
                 : null
         };
 
-        foreach (AddServiceItemDto itemDto in dto.Items)
+        foreach (var itemDto in dto.Items)
         {
             var qty = itemDto.Quantity <= 0 ? 1m : itemDto.Quantity;
             var lineAmount = Math.Round(qty * itemDto.UnitPrice, 2);
@@ -92,45 +81,39 @@ public class ServiceTicketsController : ControllerBase
         ticket.PartsAmount = ticket.Items.Sum(x => x.Amount);
         ticket.TotalAmount = ticket.PartsAmount + ticket.LaborAmount;
 
-        _db.ServiceTickets.Add(ticket);
-        await _db.SaveChangesAsync(cancellationToken);
+        db.ServiceTickets.Add(ticket);
+        await db.SaveChangesAsync(cancellationToken);
 
         // İş öncesi fotoğrafları diske ve ServicePhotos tablosuna kaydet
-        if (dto.BeforePhotos.Count > 0)
+        foreach (var photoDto in dto.BeforePhotos.Where(p => !string.IsNullOrWhiteSpace(p.Base64Content)))
         {
-            foreach (BeforePhotoUploadDto photoDto in dto.BeforePhotos)
+            var savedPath = await mediaStorage.SaveBeforePhotoAsync(
+                ticket.Id,
+                photoDto.FileName,
+                photoDto.Base64Content,
+                cancellationToken);
+
+            ticket.Photos.Add(new ServicePhoto
             {
-                if (string.IsNullOrWhiteSpace(photoDto.Base64Content))
-                    continue;
-
-                var savedPath = await _mediaStorage.SaveBeforePhotoAsync(
-                    ticket.Id,
-                    photoDto.FileName,
-                    photoDto.Base64Content,
-                    cancellationToken);
-
-                ticket.Photos.Add(new ServicePhoto
-                {
-                    ServiceTicketId = ticket.Id,
-                    Stage = "BeforeWork",
-                    FilePath = savedPath,
-                    Caption = photoDto.Caption,
-                    UploadedAt = DateTimeOffset.UtcNow
-                });
-            }
+                ServiceTicketId = ticket.Id,
+                Stage = "BeforeWork",
+                FilePath = savedPath,
+                Caption = photoDto.Caption,
+                UploadedAt = DateTimeOffset.UtcNow
+            });
         }
 
         // Tekne yetkilisinin imzasını diske kaydet
         if (!string.IsNullOrWhiteSpace(dto.SignatureBase64))
         {
-            ticket.SignaturePath = await _mediaStorage.SaveSignatureAsync(
+            ticket.SignaturePath = await mediaStorage.SaveSignatureAsync(
                 ticket.Id,
                 dto.SignatureBase64,
                 cancellationToken);
         }
 
         ticket.UpdatedAt = DateTimeOffset.UtcNow;
-        await _db.SaveChangesAsync(cancellationToken);
+        await db.SaveChangesAsync(cancellationToken);
 
         return Ok(new ServiceSummaryDto(
             ticket.Id,
@@ -139,20 +122,14 @@ public class ServiceTicketsController : ControllerBase
             ticket.UpdatedAt.UtcDateTime));
     }
 
-    // 2. Servis Geçmişi Listeleme ve Filtreleme
+    // 2. Servis Geçmişi Listeleme ve Filtreleme (Select projeksiyonu Include olmadan SQL üretir)
     [HttpGet]
     public async Task<ActionResult<IEnumerable<ServiceHistoryRowDto>>> GetHistory(
         [FromQuery] ServiceHistoryFilterDto filter,
         CancellationToken cancellationToken)
     {
-        var query = _db.ServiceTickets
+        var query = db.ServiceTickets
             .AsNoTracking()
-            .Include(t => t.Boat)
-                .ThenInclude(b => b.Customer)
-            .Include(t => t.Technician)
-            .Include(t => t.Items)
-            .Include(t => t.Photos)
-            .Include(t => t.Dispatches)
             .AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(filter.Search))
@@ -221,7 +198,7 @@ public class ServiceTicketsController : ControllerBase
     [HttpGet("{id:int}")]
     public async Task<ActionResult<object>> GetById(int id, CancellationToken cancellationToken)
     {
-        var ticket = await _db.ServiceTickets
+        var ticket = await db.ServiceTickets
             .AsNoTracking()
             .Include(t => t.Boat)
                 .ThenInclude(b => b.Customer)
@@ -232,7 +209,7 @@ public class ServiceTicketsController : ControllerBase
             .FirstOrDefaultAsync(t => t.Id == id, cancellationToken);
 
         if (ticket is null)
-            return NotFound("Servis kaydı bulunamadı.");
+            return NotFound(new ProblemDetails { Title = "Bulunamadı", Detail = "Servis kaydı bulunamadı." });
 
         return Ok(new
         {
@@ -305,19 +282,19 @@ public class ServiceTicketsController : ControllerBase
         [FromBody] PriceAndInvoiceDto dto,
         CancellationToken cancellationToken)
     {
-        var ticket = await _db.ServiceTickets
+        var ticket = await db.ServiceTickets
             .Include(t => t.Items)
             .FirstOrDefaultAsync(t => t.Id == id, cancellationToken);
 
         if (ticket is null)
-            return NotFound("Servis kaydı bulunamadı.");
+            return NotFound(new ProblemDetails { Title = "Bulunamadı", Detail = "Servis kaydı bulunamadı." });
 
         if (dto.Items.Count > 0)
         {
-            _db.ServiceItems.RemoveRange(ticket.Items);
+            db.ServiceItems.RemoveRange(ticket.Items);
             ticket.Items.Clear();
 
-            foreach (UpdateServiceItemDto itemDto in dto.Items)
+            foreach (var itemDto in dto.Items)
             {
                 var qty = itemDto.Quantity <= 0 ? 1m : itemDto.Quantity;
                 var lineAmount = Math.Round(qty * itemDto.UnitPrice, 2);
@@ -354,7 +331,7 @@ public class ServiceTicketsController : ControllerBase
         }
 
         ticket.UpdatedAt = DateTimeOffset.UtcNow;
-        await _db.SaveChangesAsync(cancellationToken);
+        await db.SaveChangesAsync(cancellationToken);
 
         return Ok(new ServiceSummaryDto(
             ticket.Id,
@@ -375,7 +352,7 @@ public class ServiceTicketsController : ControllerBase
         var isWhatsApp = string.Equals(channel, "WhatsApp", StringComparison.OrdinalIgnoreCase);
 
         if (!isEmail && !isWhatsApp)
-            return BadRequest("Kanal yalnızca 'Email' veya 'WhatsApp' olabilir.");
+            return BadRequest(new ProblemDetails { Title = "Geçersiz kanal", Detail = "Kanal yalnızca 'Email' veya 'WhatsApp' olabilir." });
 
         var dispatchRequest = new DispatchServiceFormRequest(
             ServiceTicketId: id,
@@ -384,7 +361,7 @@ public class ServiceTicketsController : ControllerBase
             OverrideEmail: isEmail ? dto.Recipient : null,
             OverridePhone: isWhatsApp ? dto.Recipient : null);
 
-        var result = await _dispatchServiceForm.ExecuteAsync(dispatchRequest, cancellationToken);
+        var result = await dispatchServiceForm.ExecuteAsync(dispatchRequest, cancellationToken);
 
         if (result.IsSuccess && result.Value is not null)
             return Ok(result.Value);
@@ -408,7 +385,7 @@ public class ServiceTicketsController : ControllerBase
     {
         if (boatId.HasValue)
         {
-            return await _db.Boats
+            return await db.Boats
                 .Include(b => b.Customer)
                 .FirstOrDefaultAsync(b => b.Id == boatId.Value, cancellationToken);
         }
@@ -416,12 +393,12 @@ public class ServiceTicketsController : ControllerBase
         Customer? customer = null;
         if (customerId.HasValue)
         {
-            customer = await _db.Customers.FirstOrDefaultAsync(c => c.Id == customerId.Value, cancellationToken);
+            customer = await db.Customers.FirstOrDefaultAsync(c => c.Id == customerId.Value, cancellationToken);
         }
         else if (!string.IsNullOrWhiteSpace(customerName))
         {
             var cleanCustomer = customerName.Trim();
-            customer = await _db.Customers
+            customer = await db.Customers
                 .FirstOrDefaultAsync(c => c.FullName == cleanCustomer, cancellationToken);
 
             if (customer is null)
@@ -433,8 +410,8 @@ public class ServiceTicketsController : ControllerBase
                     Phone = string.IsNullOrWhiteSpace(phone) ? null : phone.Trim(),
                     CreatedAt = DateTime.UtcNow
                 };
-                _db.Customers.Add(customer);
-                await _db.SaveChangesAsync(cancellationToken);
+                db.Customers.Add(customer);
+                await db.SaveChangesAsync(cancellationToken);
             }
         }
 
@@ -442,7 +419,7 @@ public class ServiceTicketsController : ControllerBase
             return null;
 
         var cleanBoat = boatName.Trim();
-        var existingBoat = await _db.Boats
+        var existingBoat = await db.Boats
             .Include(b => b.Customer)
             .FirstOrDefaultAsync(b => b.CustomerId == customer.Id && b.Name == cleanBoat, cancellationToken);
 
@@ -455,8 +432,8 @@ public class ServiceTicketsController : ControllerBase
             Name = cleanBoat,
             CreatedAt = DateTime.UtcNow
         };
-        _db.Boats.Add(newBoat);
-        await _db.SaveChangesAsync(cancellationToken);
+        db.Boats.Add(newBoat);
+        await db.SaveChangesAsync(cancellationToken);
         newBoat.Customer = customer;
         return newBoat;
     }
@@ -465,7 +442,7 @@ public class ServiceTicketsController : ControllerBase
     {
         var year = DateTime.UtcNow.Year;
         var prefix = $"SRV-{year}-";
-        var countThisYear = await _db.ServiceTickets
+        var countThisYear = await db.ServiceTickets
             .CountAsync(t => t.TicketNumber.StartsWith(prefix), cancellationToken);
 
         return $"{prefix}{(countThisYear + 1):D4}";

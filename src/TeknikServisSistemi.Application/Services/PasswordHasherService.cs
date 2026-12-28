@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 
-namespace TekneServisSistemi.Services;
+namespace TeknikServisSistemi.Services;
+
 
 public interface IPasswordHasherService
 {
