@@ -22,6 +22,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\TeknikServisSistemi.Application\TeknikServisSistemi.Application.csproj" />
     <ProjectReference Include="..\..\src\TeknikServisSistemi.Domain\TeknikServisSistemi.Domain.csproj" />
+    <ProjectReference Include="..\..\src\TeknikServisSistemi.Infrastructure\TeknikServisSistemi.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>

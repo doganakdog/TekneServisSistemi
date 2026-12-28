@@ -1,4 +1,4 @@
-using Microsoft.Extensions.Options;
+﻿using Microsoft.Extensions.Options;
 using TeknikServisSistemi.Application.Services;
 using TeknikServisSistemi.Infrastructure.Messaging;
 using Xunit;
@@ -13,7 +13,7 @@ public sealed class SmtpEmailDispatchSenderTests
     {
         var options = Options.Create(new DispatchOptions
         {
-            Smtp = new SmtpDispatchOptions
+            Smtp = new()
             {
                 Host = "mail.dcmarine.com.tr",
                 Port = 587,
@@ -77,3 +77,5 @@ public sealed class SmtpEmailDispatchSenderTests
         Assert.Contains("muhasebe@dcmarine.com.tr", bccAddresses, StringComparer.OrdinalIgnoreCase);
     }
 }
+
+
