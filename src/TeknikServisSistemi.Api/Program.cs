@@ -8,7 +8,7 @@ using TeknikServisSistemi.Infrastructure.Auth;
 using TeknikServisSistemi.Infrastructure.Messaging;
 using TeknikServisSistemi.Persistence;
 using TeknikServisSistemi.Services;
-
+using Microsoft.AspNetCore.HttpOverrides;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -64,14 +64,25 @@ builder.Services.AddScoped<IEmailDispatchSender, SmtpEmailDispatchSender>();
 builder.Services.AddHttpClient<IWhatsAppDispatchSender, WhatsAppDispatchSender>();
 builder.Services.AddScoped<DispatchServiceForm>();
 
+
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders =
+        ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    // Tek sunucu Nginx reverse proxy için loopback/yerel ağ güveni gerekiyorsa
+    // KnownNetworks/KnownProxies ayarını ortamınıza göre daraltın.
+});
+
 builder.Services.AddControllers();
 
 var app = builder.Build();
 
+app.UseForwardedHeaders();
 app.UseStaticFiles();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+
 
 using (var scope = app.Services.CreateScope())
 {
