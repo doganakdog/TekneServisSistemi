@@ -1,0 +1,7 @@
+C:\Users\DOGAN\TekneServisSistemi\
+├── src\
+├── tests\
+├── ef_migration.sql
+└── deploy\
+    ├── api.env.example
+    └── nginx-teknikservis.conf
