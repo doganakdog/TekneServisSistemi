@@ -9,6 +9,8 @@ using TeknikServisSistemi.Infrastructure.Messaging;
 using TeknikServisSistemi.Persistence;
 using TeknikServisSistemi.Services;
 using Microsoft.AspNetCore.HttpOverrides;
+using TeknikServisSistemi.Api.Services;
+
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -18,6 +20,7 @@ var connectionString = builder.Configuration.GetConnectionString("DefaultConnect
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseMySQL(connectionString));
+builder.Services.AddScoped<ServiceTicketReportingService>();
 
 builder.Services.AddScoped<JwtTokenService>();
 builder.Services.AddScoped<IPasswordHasherService, PasswordHasherService>();
@@ -63,6 +66,7 @@ builder.Services.Configure<DispatchOptions>(
 builder.Services.AddScoped<IEmailDispatchSender, SmtpEmailDispatchSender>();
 builder.Services.AddHttpClient<IWhatsAppDispatchSender, WhatsAppDispatchSender>();
 builder.Services.AddScoped<DispatchServiceForm>();
+builder.Services.AddScoped<ServiceTicketReportingService>();
 
 
 builder.Services.Configure<ForwardedHeadersOptions>(options =>

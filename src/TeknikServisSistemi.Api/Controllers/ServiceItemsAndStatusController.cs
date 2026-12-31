@@ -14,13 +14,14 @@ public class ServiceItemsAndStatusController(AppDbContext context) : ControllerB
 {
     private static readonly HashSet<string> AllowedStatuses = new(StringComparer.OrdinalIgnoreCase)
     {
+        "Acik",
         "Yeni",
         "Beklemede",
         "DevamEdiyor",
         "ParcaBekleniyor",
-        "Tamamlandi",
+        "Kapali",
         "Ucretlendirildi",
-        "Faturalandirildi",
+        "Faturalandi",
         "Iptal"
     };
 
@@ -191,10 +192,10 @@ public class ServiceItemsAndStatusController(AppDbContext context) : ControllerB
         var normalizedStatus = AllowedStatuses.First(s => s.Equals(dto.Status.Trim(), StringComparison.OrdinalIgnoreCase));
         ticket.Status = normalizedStatus;
 
-        if (normalizedStatus.Equals("Tamamlandi", StringComparison.OrdinalIgnoreCase))
+        if (normalizedStatus.Equals("Kapali", StringComparison.OrdinalIgnoreCase))
             ticket.CompletedAt ??= DateTimeOffset.UtcNow;
 
-        if (normalizedStatus.Equals("Faturalandirildi", StringComparison.OrdinalIgnoreCase))
+        if (normalizedStatus.Equals("Faturalandi", StringComparison.OrdinalIgnoreCase))
         {
             ticket.IsInvoiced = true;
             ticket.InvoicedAt ??= DateTimeOffset.UtcNow;

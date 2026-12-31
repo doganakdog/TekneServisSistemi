@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using TeknikServisSistemi.Domain.Entities;
 
 namespace TeknikServisSistemi.Persistence;
@@ -18,7 +18,7 @@ public static class SeedData
                 {
                     FullName = "DoÄŸan AkdoÄŸ",
                     Email = "dogan.akdog@dcmarine.com.tr",
-                    PasswordHash = hashPassword("Dcmarinservis242526"),
+                    PasswordHash = hashPassword("dogan1959"),
                     Role = "Admin",
                     IsActive = true,
                     CreatedAt = DateTime.UtcNow
@@ -27,7 +27,7 @@ public static class SeedData
                 {
                     FullName = "Saha Teknisyeni 1",
                     Email = "teknisyen1@dcmarine.com.tr",
-                    PasswordHash = hashPassword("Servis2026!"),
+                    PasswordHash = hashPassword("dogan1959"),
                     Role = "Technician",
                     IsActive = true,
                     CreatedAt = DateTime.UtcNow

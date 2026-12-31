@@ -12,3 +12,7 @@ appsettings.Development.json
 publish/
 teknikservissistemi-publish.zip
 src/TeknikServisSistemi.Api/wwwroot/uploads/
+
+publish_out/
+*.zip
+api-smtp.log
