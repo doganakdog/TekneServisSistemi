@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using TeknikServisSistemi.Domain.Entities;
 
 namespace TeknikServisSistemi.Persistence;
@@ -68,9 +68,11 @@ public class AppDbContext : DbContext
             entity.Property(e => e.Description).HasMaxLength(2000);
             entity.Property(e => e.Status).HasMaxLength(50).IsRequired();
 
-            // Yeni saha, yetkili, imza, iletişim, ücretlendirme ve faturalandırma alanları
             entity.Property(e => e.TicketNumber).HasMaxLength(32).IsRequired();
-            entity.HasIndex(e => e.TicketNumber).IsUnique();
+            entity.HasIndex(e => e.TicketNumber)
+                .IsUnique()
+                .HasDatabaseName("UX_ServiceTickets_TicketNumber");
+
             entity.Property(e => e.AuthorizedPersonName).HasMaxLength(120);
             entity.Property(e => e.SignaturePath).HasMaxLength(255);
             entity.Property(e => e.RecipientEmail).HasMaxLength(160);
@@ -82,8 +84,10 @@ public class AppDbContext : DbContext
             entity.Property(e => e.PartsAmount).HasPrecision(18, 2);
             entity.Property(e => e.TotalAmount).HasPrecision(18, 2);
 
-            entity.HasIndex(e => new { e.BoatId, e.CreatedAt });
-            entity.HasIndex(e => new { e.Status, e.CreatedAt });
+            entity.HasIndex(e => new { e.BoatId, e.CreatedAt })
+                .HasDatabaseName("IX_ServiceTickets_BoatId_CreatedAt");
+            entity.HasIndex(e => new { e.Status, e.CreatedAt })
+                .HasDatabaseName("IX_ServiceTickets_Status_CreatedAt");
 
             entity.HasOne(e => e.Boat)
                 .WithMany()
@@ -128,6 +132,11 @@ public class AppDbContext : DbContext
             entity.Property(e => e.Stage).HasMaxLength(24).IsRequired();
             entity.Property(e => e.FilePath).HasMaxLength(255).IsRequired();
             entity.Property(e => e.Caption).HasMaxLength(255);
+
+            entity.HasOne(e => e.ServiceTicket)
+                .WithMany(t => t.Photos)
+                .HasForeignKey(e => e.ServiceTicketId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<ServiceDispatch>(entity =>
@@ -137,7 +146,9 @@ public class AppDbContext : DbContext
             entity.Property(e => e.Channel).HasMaxLength(20).IsRequired();
             entity.Property(e => e.Recipient).HasMaxLength(160).IsRequired();
             entity.Property(e => e.Status).HasMaxLength(24).IsRequired();
-            entity.HasIndex(e => new { e.ServiceTicketId, e.SentAt });
+
+            entity.HasIndex(e => new { e.ServiceTicketId, e.SentAt })
+                .HasDatabaseName("IX_ServiceDispatches_ServiceTicketId_SentAt");
         });
     }
 }

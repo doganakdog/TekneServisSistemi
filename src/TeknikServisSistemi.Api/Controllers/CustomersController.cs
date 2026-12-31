@@ -51,7 +51,7 @@ public class CustomersController(AppDbContext context) : ControllerBase
         {
             FullName = dto.FullName.Trim(),
             Phone = NormalizeOptional(dto.Phone),
-            Email = NormalizeOptional(dto.Email),
+            Email = NormalizeEmail(dto.Email),
             TaxNumber = NormalizeOptional(dto.TaxNumber),
             Address = NormalizeOptional(dto.Address)
         };
@@ -74,7 +74,7 @@ public class CustomersController(AppDbContext context) : ControllerBase
 
         entity.FullName = dto.FullName.Trim();
         entity.Phone = NormalizeOptional(dto.Phone);
-        entity.Email = NormalizeOptional(dto.Email);
+        entity.Email = NormalizeEmail(dto.Email);
         entity.TaxNumber = NormalizeOptional(dto.TaxNumber);
         entity.Address = NormalizeOptional(dto.Address);
 
@@ -89,6 +89,16 @@ public class CustomersController(AppDbContext context) : ControllerBase
         if (entity is null)
             return NotFound();
 
+        var hasBoats = await context.Boats.AnyAsync(b => b.CustomerId == id, ct);
+        if (hasBoats)
+        {
+            return Conflict(new ProblemDetails
+            {
+                Title = "Müşteri silinemiyor",
+                Detail = "Bu müşteriye bağlı tekneler bulunduğu için silme işlemi engellendi."
+            });
+        }
+
         context.Customers.Remove(entity);
 
         try
@@ -101,13 +111,16 @@ public class CustomersController(AppDbContext context) : ControllerBase
             return Conflict(new ProblemDetails
             {
                 Title = "Müşteri silinemiyor",
-                Detail = "Bu müşteriye bağlı tekneler bulunduğu için silme işlemi engellendi."
+                Detail = "Bu müşteriye bağlı kayıtlar bulunduğu için silme işlemi engellendi."
             });
         }
     }
 
     private static string? NormalizeOptional(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private static string? NormalizeEmail(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Trim().ToLowerInvariant();
 
     private static CustomerResponseDto MapToDto(Customer c) =>
         new(c.Id, c.FullName, c.Phone, c.Email, c.TaxNumber, c.Address);

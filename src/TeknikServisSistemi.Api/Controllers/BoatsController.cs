@@ -59,8 +59,9 @@ public class BoatsController(AppDbContext _db) : ControllerBase
     [HttpPost]
     public async Task<ActionResult<BoatResponseDto>> Create(BoatCreateDto dto, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(dto.Name))
-            return BadRequest(new ProblemDetails { Title = "Geçersiz Name", Detail = "Tekne adı zorunludur." });
+        var validationError = ValidateBoatInput(dto.Name, dto.Year, dto.LengthMeters);
+        if (validationError is not null)
+            return BadRequest(validationError);
 
         var customerExists = await _db.Customers
             .AsNoTracking()
@@ -90,8 +91,9 @@ public class BoatsController(AppDbContext _db) : ControllerBase
     [HttpPut("{id:int}")]
     public async Task<IActionResult> Update(int id, BoatUpdateDto dto, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(dto.Name))
-            return BadRequest(new ProblemDetails { Title = "Geçersiz Name", Detail = "Tekne adı zorunludur." });
+        var validationError = ValidateBoatInput(dto.Name, dto.Year, dto.LengthMeters);
+        if (validationError is not null)
+            return BadRequest(validationError);
 
         var entity = await _db.Boats.FirstOrDefaultAsync(b => b.Id == id, ct);
         if (entity is null)
@@ -123,6 +125,16 @@ public class BoatsController(AppDbContext _db) : ControllerBase
         if (entity is null)
             return NotFound();
 
+        var hasTickets = await _db.ServiceTickets.AnyAsync(t => t.BoatId == id, ct);
+        if (hasTickets)
+        {
+            return Conflict(new ProblemDetails
+            {
+                Title = "Tekne silinemiyor",
+                Detail = "Bu tekneye bağlı servis kayıtları bulunduğu için silme işlemi engellendi."
+            });
+        }
+
         _db.Boats.Remove(entity);
 
         try
@@ -138,6 +150,20 @@ public class BoatsController(AppDbContext _db) : ControllerBase
                 Detail = "Bu tekneye bağlı servis kayıtları bulunduğu için silme işlemi engellendi."
             });
         }
+    }
+
+    private static ProblemDetails? ValidateBoatInput(string? name, int? year, decimal? lengthMeters)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            return new ProblemDetails { Title = "Geçersiz Name", Detail = "Tekne adı zorunludur." };
+
+        if (year is < 1900 or > 2100)
+            return new ProblemDetails { Title = "Geçersiz Year", Detail = "Yapım yılı 1900-2100 aralığında olmalıdır." };
+
+        if (lengthMeters is <= 0)
+            return new ProblemDetails { Title = "Geçersiz LengthMeters", Detail = "Tekne boyu sıfırdan büyük olmalıdır." };
+
+        return null;
     }
 
     private static string? NormalizeOptional(string? value) =>
